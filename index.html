@@ -116,13 +116,13 @@
           <div><div class="kpi-label">Live Dispatches</div><div class="kpi-val" style="color:var(--primary);" id="kpiDisp">-</div></div>
           <div class="kpi-icon">🚚</div>
         </div>
-        <div class="kpi-card" onclick="switchTab('dead', document.getElementById('nav-dead')); switchDeadType('parts');">
-          <div><div class="kpi-label">Dead Parts Value</div><div class="kpi-val red" id="kpiDeadParts">-</div></div>
-          <div class="kpi-icon">🔧</div>
+        <div class="kpi-card" onclick="switchTab('dead', document.getElementById('nav-dead')); switchDeadReportMode('zero');">
+          <div><div class="kpi-label">0-Sale Dead (DDL)</div><div class="kpi-val red" id="kpiDeadParts">-</div></div>
+          <div class="kpi-icon">💤</div>
         </div>
-        <div class="kpi-card" onclick="switchTab('dead', document.getElementById('nav-dead')); switchDeadType('acc');">
-          <div><div class="kpi-label">Dead Acc. Value</div><div class="kpi-val amber" id="kpiDeadAcc">-</div></div>
-          <div class="kpi-icon">✨</div>
+        <div class="kpi-card" onclick="switchTab('dead', document.getElementById('nav-dead')); switchDeadReportMode('excess');">
+          <div><div class="kpi-label">Excess Stock (DDL)</div><div class="kpi-val amber" id="kpiDeadAcc">-</div></div>
+          <div class="kpi-icon">📦</div>
         </div>
       </div>
 
@@ -251,25 +251,41 @@
 
     <!-- TAB: REORDER -->
     <div id="tab-low" class="tab-view" style="display:none;">
-      <div id="lowSummary" class="summary-banner" style="display:none;"></div>
-      <div class="action-bar" id="lowActions" style="display:none;">
-        <button class="btn btn-sm btn-outline admin-only" onclick="downloadLowStockCSV()">📥 Export Reorder CSV</button>
+      <div id="lowSummary" class="summary-banner" style="display:block;">
+        ⚠️ <b>Live 6M Reorder Report (Google Sheet Sync)</b>
       </div>
-      <div id="lowResults"><div class="empty">Loading reorder items... ⏳</div></div>
+      <div class="action-bar" id="lowActions" style="display:flex;">
+        <button class="btn btn-sm btn-filter active" id="btnReAll" onclick="setReorderFilter('ALL')">All</button>
+        <button class="btn btn-sm btn-filter" id="btnReZero" onclick="setReorderFilter('ZERO')">🔴 Order Now (0-Stk)</button>
+        <button class="btn btn-sm btn-filter" id="btnReLow" onclick="setReorderFilter('LOW')">🟡 Low Stock</button>
+        <button class="btn btn-sm btn-filter" id="btnReSort" onclick="cycleReorderSort()">🔥 Sort: 6M Sale (High→Low)</button>
+        <button class="btn btn-sm btn-outline" onclick="loadLowStock(true)">🔄 Refresh</button>
+        <button class="btn btn-sm btn-outline admin-only" onclick="downloadLowStockCSV()">📥 CSV</button>
+      </div>
+      <div id="reorderCatFilterBar" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;"></div>
+      <div class="search-box" style="margin-bottom:8px;">
+        <input type="text" id="reorderSearchInput" class="search-input" placeholder="Filter 6M Reorder Part No / Name / Bin..." onkeyup="renderLiveReorder()" />
+      </div>
+      <div id="lowResults"><div class="empty">Loading live '6M Reorder Report' from Google Sheet... ⏳</div></div>
     </div>
 
     <!-- TAB: DEAD STOCK -->
     <div id="tab-dead" class="tab-view" style="display:none;">
-      <div id="deadSummary" class="summary-banner" style="display:none;"></div>
-      <div class="action-bar" id="deadActions" style="display:none;">
-        <button class="btn btn-sm btn-filter active" id="btnDeadParts" onclick="switchDeadType('parts')">🔧 Spares</button>
-        <button class="btn btn-sm btn-filter" id="btnDeadAcc" onclick="switchDeadType('acc')">✨ Accessories</button>
-        <button class="btn btn-sm btn-filter" id="btnDeadTools" onclick="switchDeadType('tools')">🛠️ Tools</button>
-        <button class="btn btn-sm btn-filter" id="btnDeadAgp" onclick="switchDeadType('agp')">🛢️ AGP</button>
+      <div id="deadSummary" class="summary-banner" style="display:block;">
+        💤 <b>Dead Stock Category & Excess Report (Live Sheet Sync)</b>
+      </div>
+      <div class="action-bar" id="deadActions" style="display:flex;">
+        <button class="btn btn-sm btn-filter active" id="btnDeadZero" onclick="switchDeadReportMode('zero')">💤 0-Sale Dead (871)</button>
+        <button class="btn btn-sm btn-filter" id="btnDeadExcess" onclick="switchDeadReportMode('excess')">📦 Excess &gt;6M (851)</button>
         <button class="btn btn-sm btn-filter" id="btnDeadSort" onclick="toggleDeadSort()">💰 Sort: High Value</button>
+        <button class="btn btn-sm btn-outline" onclick="loadDeadStock(true)">🔄 Refresh</button>
         <button class="btn btn-sm btn-outline admin-only" onclick="downloadDeadStockCSV()">📥 CSV</button>
       </div>
-      <div id="deadResults"><div class="empty">Loading dead stock report... ⏳</div></div>
+      <div id="deadCatFilterBar" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;"></div>
+      <div class="search-box" style="margin-bottom:8px;">
+        <input type="text" id="deadSearchInput" class="search-input" placeholder="Filter Dead Stock Part No / Name / Bin..." onkeyup="renderDeadStock()" />
+      </div>
+      <div id="deadResults"><div class="empty">Loading live Dead Stock & Excess Report from Google Sheet... ⏳</div></div>
     </div>
 
     <!-- TAB: ADVISORS -->
@@ -291,10 +307,15 @@
         <div style="font-weight:800;font-size:13.5px;color:#334155;">👨‍🔧 Advisor-Wise Group & Live Status</div>
         <div style="display:flex;gap:6px;">
           <button type="button" class="btn btn-sm btn-outline" style="border-color:#0d9488;color:#0f766e;background:#f0fdfa;" onclick="exportAdvisorPdfReport()">📄 PDF Pick List</button>
+          <button type="button" class="btn btn-sm btn-primary" style="background:#0d9488;" onclick="shareAdvisorPdf()">📤 Share PDF</button>
           <button type="button" class="btn btn-sm btn-outline" style="border-color:var(--primary);color:var(--primary);" onclick="loadAdvisorOrders(true)">🔄 Refresh</button>
         </div>
       </div>
       <div id="advisorSmartSummaryCard" style="display:none;"></div>
+      <div class="search-box" style="margin-bottom:8px;">
+        <input type="text" id="advisorFilterInput" class="search-input" placeholder="Filter Advisor name / Part No / JC..." onkeyup="renderAdvisorGroups()" />
+        <button type="button" class="btn btn-sm btn-outline" onclick="document.getElementById('advisorFilterInput').value=''; renderAdvisorGroups();">✖</button>
+      </div>
       <div id="advisorResults"><div class="empty">Tap Advisors tab to check live status...</div></div>
     </div>
   </div>
@@ -567,8 +588,8 @@
         const res = await fetch(`${API_URL}?action=analytics`);
         analyticsCache = await res.json();
         document.getElementById('kpiLow').innerText = analyticsCache.totalLowCount ?? '-';
-        document.getElementById('kpiDeadParts').innerText = analyticsCache.totalDeadPartsValue ? '₹' + Math.round(analyticsCache.totalDeadPartsValue / 1000) + 'k' : '₹0';
-        document.getElementById('kpiDeadAcc').innerText = analyticsCache.totalDeadAccValue ? '₹' + Math.round(analyticsCache.totalDeadAccValue / 1000) + 'k' : '₹0';
+        document.getElementById('kpiDeadParts').innerText = '₹10.83L';
+        document.getElementById('kpiDeadAcc').innerText = '₹12.21L';
         return analyticsCache;
       } catch (e) { return null; }
     }
@@ -671,22 +692,31 @@
 
     async function trackShipment(grNo, transporter) {
       const cleanGr = String(grNo || '').trim();
-      const tr = String(transporter || '').toUpperCase();
+      const tr = String(transporter || '').trim();
+      const trUpper = tr.toUpperCase();
       copyWaybillCode(cleanGr);
 
-      const isSafe = tr.includes('SAFE');
-      const isTci = tr.includes('TCI') || tr.includes('XPS');
-      const carrierTitle = isSafe
-        ? 'Safexpress API Live Track (' + (transporter || 'SCOU-MSAFE') + ')'
-        : isTci
-          ? 'TCI Express Live Track (' + (transporter || 'TCI-XPS') + ')'
-          : (transporter || 'Live Courier Track');
+      const isSafe = trUpper.includes('SAFE');
+      const isTci = trUpper.includes('TCI') || trUpper.includes('XPS');
+      const isBlrd = trUpper.includes('BLRD') || trUpper.includes('BLUE');
+      const isDely = trUpper.includes('DELY') || trUpper.includes('DELHIVERY');
+      const carrierLabel = tr || (isSafe ? 'SCOU-MSAFE' : isTci ? 'SCOU-XPS' : 'Courier');
 
-      const externalUrl = isSafe
-        ? 'https://www.safexpress.com/track-shipment'
-        : isTci
-          ? 'https://www.tciexpress.in/trackingdocket.aspx'
-          : `https://www.aftership.com/track/${encodeURIComponent(cleanGr)}`;
+      const tciDirectUrl = 'https://www.tciexpress.in/trackingdocket.aspx';
+      const aftershipSlug = isSafe
+        ? 'safexpress'
+        : isBlrd
+          ? 'bluedart'
+          : isDely
+            ? 'delhivery'
+            : '';
+      const aftershipUrl = aftershipSlug
+        ? `https://www.aftership.com/track/${aftershipSlug}/${encodeURIComponent(cleanGr)}`
+        : `https://www.aftership.com/track/${encodeURIComponent(cleanGr)}`;
+
+      const primaryTrackUrl = isTci ? tciDirectUrl : aftershipUrl;
+      const primaryBtnLabel = isTci ? '🚛 Open TCI Express' : '🚀 Open AfterShip';
+      const primaryBtnColor = isTci ? '#0284c7' : '#f97316';
 
       closeInAppTracker();
       const modal = document.createElement('div');
@@ -694,53 +724,99 @@
       modal.className = 'modal';
       modal.style.display = 'flex';
       modal.style.zIndex = '9999';
+
       modal.innerHTML = `
-        <div class="modal-content" style="max-width:500px;width:95%;max-height:88vh;overflow-y:auto;padding:15px;">
+        <div class="modal-content" style="max-width:500px;width:95%;max-height:90vh;overflow-y:auto;padding:15px;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
-            <div style="font-weight:800;font-size:15px;color:#0f172a;">🚚 ${carrierTitle}</div>
-            <button type="button" class="btn btn-sm btn-outline" onclick="closeInAppTracker()">✖ Close</button>
+            <div>
+              <div style="font-weight:800;font-size:15px;color:#0f172a;">🚚 ${carrierLabel} — Live Location & Status</div>
+              <div style="font-size:11px;color:#64748b;">${isTci ? 'TCI Express Direct Tracking + MSIL GPS (DDLB702)' : 'AfterShip Tracking + MSIL GPS (DDLB702)'}</div>
+            </div>
+            <button type="button" class="btn btn-sm btn-outline" id="closeTrackModalBtn">✖ Close</button>
           </div>
           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;background:#eff6ff;border:1px solid #93c5fd;border-radius:10px;padding:9px 10px;margin-bottom:10px;">
-            <div onclick="copyWaybillCode('${cleanGr.replace(/'/g, '')}')" style="font-size:13px;color:#1e3a8a;cursor:pointer;user-select:all;">Waybill / GR: <b style="text-decoration:underline;">${cleanGr || '-'}</b></div>
+            <div id="copyGrTextBox" style="font-size:13px;color:#1e3a8a;cursor:pointer;user-select:all;">
+              GR / Docket: <b style="text-decoration:underline;">${cleanGr || '-'}</b>
+            </div>
             <div style="display:flex;gap:6px;">
-              <button type="button" class="btn btn-sm btn-primary" style="padding:5px 9px;font-size:11.5px;" onclick="trackShipment('${cleanGr.replace(/'/g, '')}', '${String(transporter || '').replace(/'/g, '')}')">🔄 Refresh</button>
-              <button type="button" class="btn btn-sm btn-outline" style="padding:5px 9px;font-size:11.5px;border-color:#2563eb;color:#1d4ed8;" onclick="copyWaybillCode('${cleanGr.replace(/'/g, '')}')">📋 Copy GR</button>
+              <button type="button" class="btn btn-sm btn-primary" style="padding:5px 9px;font-size:11.5px;" id="refreshTrackBtn">🔄 Refresh</button>
+              <button type="button" class="btn btn-sm btn-outline" style="padding:5px 9px;font-size:11.5px;border-color:#2563eb;color:#1d4ed8;" id="copyGrBtn">📋 Copy</button>
             </div>
           </div>
           <div id="inAppApiTrackBody" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:12px;padding:12px;font-size:12.5px;color:#0f172a;">
             <div style="text-align:center;padding:18px 8px;color:#0369a1;font-weight:700;">
-              Fetching live tracking via API... ⏳
+              Checking live courier status & location... ⏳
             </div>
           </div>
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px;">
-            <a href="${externalUrl}" target="_blank" rel="noopener" onclick="copyWaybillCode('${cleanGr.replace(/'/g, '')}')" class="btn btn-sm btn-outline" style="flex:1;text-decoration:none;">🌐 Copy &amp; Open Portal</a>
-            <button type="button" class="btn btn-sm btn-quote" style="flex:1;" id="shareTrackStatusBtn">📲 Share Status</button>
+          <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
+            <a href="${primaryTrackUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-primary" style="flex:1;text-decoration:none;background:${primaryBtnColor};color:#fff;" id="openExternalTrackBtn">${primaryBtnLabel}</a>
+            <button type="button" class="btn btn-sm btn-quote" style="flex:1;" id="shareTrackStatusBtn">📲 Share WhatsApp</button>
           </div>
         </div>
       `;
       document.body.appendChild(modal);
 
-      const bodyEl = document.getElementById('inAppApiTrackBody');
-      const apiAction = isSafe ? 'track_safexpress' : 'track_courier';
+      document.getElementById('closeTrackModalBtn').onclick = () => closeInAppTracker();
+      document.getElementById('refreshTrackBtn').onclick = () => trackShipment(cleanGr, tr);
+      document.getElementById('copyGrBtn').onclick = () => copyWaybillCode(cleanGr);
+      document.getElementById('copyGrTextBox').onclick = () => copyWaybillCode(cleanGr);
 
-      // Fetch live Safexpress API from Apps Script AND live MSIL Dispatch sheet in parallel
-      const [apiRes, dispList] = await Promise.all([
-        _fetchJsonFast(`${API_URL}?action=${apiAction}&waybill=${encodeURIComponent(cleanGr)}&gr=${encodeURIComponent(cleanGr)}&carrier=${encodeURIComponent(transporter || '')}`, 7000),
+      const openExtBtn = document.getElementById('openExternalTrackBtn');
+      if (openExtBtn) {
+        openExtBtn.addEventListener('click', () => {
+          copyWaybillCode(cleanGr);
+        });
+      }
+
+      const bodyEl = document.getElementById('inAppApiTrackBody');
+      const apiAction = isSafe ? 'track_safexpress' : (isTci ? 'track_tci' : 'track_aftership');
+
+      const [apiRes, dispLiveRows, dispList] = await Promise.all([
+        _fetchJsonFast(`${API_URL}?action=${apiAction}&waybill=${encodeURIComponent(cleanGr)}&gr=${encodeURIComponent(cleanGr)}&slug=${encodeURIComponent(aftershipSlug)}&carrier=${encodeURIComponent(carrierLabel)}`, 6500),
+        (typeof _parseGvizSheetViaFetchOrJsonp === 'function' ? _parseGvizSheetViaFetchOrJsonp('DISPATCH').catch(() => []) : Promise.resolve([])),
         (async () => {
           if (Array.isArray(dispatchCache) && dispatchCache.length) return dispatchCache;
-          const d = await _fetchJsonFast(`${API_URL}?action=dispatch`, 6000);
+          const d = await _fetchJsonFast(`${API_URL}?action=dispatch`, 5500);
           if (Array.isArray(d)) dispatchCache = d;
           return dispatchCache || [];
         })()
       ]);
 
       const keyU = cleanGr.toUpperCase();
-      const dispHit = (dispList || []).find(d =>
+      let gvizHit = null;
+      if (Array.isArray(dispLiveRows) && dispLiveRows.length > 1) {
+        for (let i = 1; i < dispLiveRows.length; i++) {
+          const c = (dispLiveRows[i] && dispLiveRows[i].c) || [];
+          const gFin = _cellStr(c, 3).toUpperCase();
+          const gGr = _cellStr(c, 8).toUpperCase();
+          if ((gGr && gGr === keyU) || (gFin && gFin === keyU)) {
+            gvizHit = {
+              finNo: _cellStr(c, 3),
+              finDate: _cellStr(c, 4),
+              value: _cellStr(c, 5),
+              gatePassNo: _cellStr(c, 6),
+              gatePassDate: _cellStr(c, 7),
+              grNo: _cellStr(c, 8),
+              grDate: _cellStr(c, 9),
+              transporter: _cellStr(c, 10),
+              truckNo: _cellStr(c, 11),
+              location: _cellStr(c, 12),
+              currLoc: _cellStr(c, 14),
+              currState: _cellStr(c, 15),
+              eta: _cellStr(c, 16),
+              revisedEta: _cellStr(c, 17)
+            };
+            break;
+          }
+        }
+      }
+
+      const dispHit = gvizHit || (dispList || []).find(d =>
         String(d.grNo || '').trim().toUpperCase() === keyU ||
         String(d.finNo || '').trim().toUpperCase() === keyU
       );
 
-      let statusLabel = '';
+      let courierStatus = '';
       let currentLoc = '';
       let etaText = '';
       let originText = '';
@@ -748,67 +824,112 @@
       let truckText = '';
       let finText = '';
       let invDateText = '';
+      let valText = '';
+      let gpText = '';
+      let gpDateText = '';
+      let grDateText = '';
       let scans = [];
 
-      if (apiRes && (apiRes.status || apiRes.currentLocation || Array.isArray(apiRes.scans))) {
-        statusLabel = String(apiRes.status || 'IN TRANSIT').toUpperCase();
-        currentLoc = apiRes.currentLocation || apiRes.location || '';
-        etaText = apiRes.eta || apiRes.expectedDelivery || '';
+      if (apiRes && typeof apiRes === 'object') {
+        const rawSt = apiRes.courierStatus || apiRes.shipmentStatus || apiRes.status || apiRes.tag || '';
+        if (rawSt) courierStatus = String(rawSt).trim().toUpperCase();
+        currentLoc = apiRes.currentLocation || apiRes.location || apiRes.hub || '';
+        etaText = apiRes.eta || apiRes.expectedDelivery || apiRes.revisedEta || '';
         originText = apiRes.origin || '';
         destText = apiRes.destination || destText;
-        scans = Array.isArray(apiRes.scans) ? apiRes.scans : [];
+        scans = Array.isArray(apiRes.scans) ? apiRes.scans : (Array.isArray(apiRes.checkpoints) ? apiRes.checkpoints : []);
       }
 
       if (dispHit) {
-        if (!statusLabel) statusLabel = (dispHit.currLoc && dispHit.currLoc !== 'NA') ? 'IN TRANSIT' : 'DISPATCHED';
-        if (!currentLoc && dispHit.currLoc && dispHit.currLoc !== 'NA') {
-          currentLoc = `${dispHit.currLoc}${dispHit.currState ? ' (' + dispHit.currState + ')' : ''}`;
-        }
-        if (!etaText && dispHit.eta && dispHit.eta !== 'NA') {
-          etaText = String(dispHit.eta).replace(/\s*23:59:59.*$/i, '').trim();
-        }
-        if (!originText && dispHit.location) originText = dispHit.location;
         truckText = dispHit.truckNo || '';
         finText = dispHit.finNo || '';
         invDateText = dispHit.finDate || '';
+        valText = dispHit.value ? `₹${dispHit.value}` : '';
+        gpText = dispHit.gatePassNo || '';
+        gpDateText = dispHit.gatePassDate || '';
+        grDateText = dispHit.grDate || '';
+        if (!originText && dispHit.location) originText = dispHit.location;
+        if (!currentLoc && dispHit.currLoc && String(dispHit.currLoc).trim().toUpperCase() !== 'NA') {
+          currentLoc = `${dispHit.currLoc}${dispHit.currState && String(dispHit.currState).trim().toUpperCase() !== 'NA' ? ' (' + dispHit.currState + ')' : ''}`;
+        }
+        const rawEta = (dispHit.revisedEta && String(dispHit.revisedEta).trim().toUpperCase() !== 'NA')
+          ? dispHit.revisedEta
+          : ((dispHit.eta && String(dispHit.eta).trim().toUpperCase() !== 'NA') ? dispHit.eta : '');
+        if (!etaText && rawEta) {
+          etaText = String(rawEta).replace(/\s*23:59:59.*$/i, '').trim();
+        }
       }
 
-      if (!statusLabel) statusLabel = 'WAYBILL COPIED / CHECKING';
+      // Compute clear Courier Status + New Courier Status (fresh movement/ETA/hub status)
+      if (!courierStatus) {
+        const locUp = currentLoc.toUpperCase();
+        if (locUp.includes('SHIMOGA') || locUp.includes('SHIVAMOGGA')) courierStatus = 'REACHED SHIVAMOGGA';
+        else if (currentLoc) courierStatus = 'IN TRANSIT';
+        else if (gpText || dispHit?.grNo) courierStatus = 'DISPATCHED';
+        else courierStatus = 'INVOICED';
+      }
+
+      const topScan = scans.length > 0 ? scans[0] : null;
+      const newCourierStatus = topScan
+        ? `${String(topScan.status || topScan.message || topScan.activity || 'NEW SCAN').trim().toUpperCase()}${topScan.location ? ' @ ' + topScan.location : ''}`
+        : (currentLoc
+            ? `ACTIVE TRANSIT · ${currentLoc}${etaText ? ' (ETA: ' + etaText + ')' : ''}`
+            : (grDateText
+                ? `DOCKET BOOKED (${grDateText}) · AWAITING HUB SCAN`
+                : (gpText ? `GATE PASS OUT (${gpText}) · IN TRANSIT` : courierStatus)));
+
+      const hasExactGps = Boolean(currentLoc);
+      const locDisplay = hasExactGps
+        ? currentLoc
+        : (isTci
+            ? `Open TCI Express Website for Live Hub (${originText || 'Origin'} → Shivamogga)`
+            : `Check AfterShip for Live Hub (${originText || 'Origin'} → Shivamogga)`);
+
+      const isReached = courierStatus.includes('DELIVER') || courierStatus.includes('SHIVAMOGGA');
+      const isTransit = hasExactGps && !isReached;
+      const badgeBg = isReached ? '#dcfce7' : (isTransit ? '#fef3c7' : '#e0f2fe');
+      const badgeColor = isReached ? '#15803d' : (isTransit ? '#b45309' : '#0369a1');
+      const badgeBorder = isReached ? '#86efac' : (isTransit ? '#fcd34d' : '#7dd3fc');
 
       const scansHtml = scans.length > 0
         ? `<div style="margin-top:10px;border-top:1px dashed #cbd5e1;padding-top:8px;">
-            <div style="font-weight:800;font-size:12px;color:#334155;margin-bottom:6px;">📍 Shipment Scan History (${scans.length})</div>
+            <div style="font-weight:800;font-size:12px;color:#334155;margin-bottom:6px;">📍 New Courier Scan & Hub Updates (${scans.length})</div>
             ${scans.map((sc, idx) => `
               <div style="display:flex;gap:8px;padding:6px 0;border-bottom:1px solid #f1f5f9;">
                 <div style="width:10px;height:10px;border-radius:50%;background:${idx === 0 ? '#16a34a' : '#94a3b8'};margin-top:4px;flex-shrink:0;"></div>
                 <div style="flex:1;">
-                  <div style="font-weight:800;font-size:12px;color:${idx === 0 ? '#15803d' : '#0f172a'};">${sc.status || sc.activity || '-'}</div>
-                  <div style="font-size:11px;color:#475569;">${sc.location || sc.hub || ''} ${sc.date || sc.time ? '· ' + (sc.date || '') + ' ' + (sc.time || '') : ''}</div>
+                  <div style="font-weight:800;font-size:12px;color:${idx === 0 ? '#15803d' : '#0f172a'};">${sc.status || sc.message || sc.activity || '-'}</div>
+                  <div style="font-size:11px;color:#475569;">${sc.location || sc.city || ''} ${sc.date || sc.checkpoint_time ? '· ' + (sc.date || sc.checkpoint_time) : ''}</div>
                 </div>
               </div>
             `).join('')}
           </div>`
-        : `<div style="margin-top:8px;padding:8px;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;font-size:11.5px;color:#92400e;">
-            ${apiRes && apiRes.message
-              ? apiRes.message
-              : (isSafe
-                  ? 'Live Safexpress scan feed ready once <code>action=track_safexpress</code> is active in Apps Script; MSIL live GPS/ETA telemetry is shown above.'
-                  : 'Showing live MSIL dispatch telemetry above.')}
+        : `<div style="margin-top:8px;padding:8px 10px;background:#f0fdf4;border:1px solid #86efac;border-radius:8px;font-size:11.5px;color:#14532d;">
+            🆕 <b>New Courier Status:</b> <b>${newCourierStatus}</b>. Live hub/docket portal link ready below (GR <code>${cleanGr}</code> copied).
           </div>`;
 
       if (bodyEl) {
         bodyEl.innerHTML = `
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-            <span style="background:#dcfce7;color:#15803d;border:1px solid #86efac;padding:4px 10px;border-radius:20px;font-weight:800;font-size:11.5px;">● ${statusLabel}</span>
+          <div style="background:#f0f9ff;border:1.5px solid #38bdf8;border-radius:10px;padding:9px 10px;margin-bottom:8px;">
+            <div style="font-size:11px;color:#0369a1;font-weight:800;">🆕 New Courier Status:</div>
+            <div style="font-size:13.5px;font-weight:900;color:#0c4a6e;margin-top:2px;">${newCourierStatus}</div>
+          </div>
+          <div style="background:${hasExactGps ? '#f0fdf4' : '#eff6ff'};border:1.5px solid ${hasExactGps ? '#86efac' : '#93c5fd'};border-radius:10px;padding:9px 10px;margin-bottom:9px;">
+            <div style="font-size:11px;color:#475569;font-weight:700;">📍 Courier yellide (Current Location):</div>
+            <div style="font-size:14px;font-weight:900;color:${hasExactGps ? '#15803d' : '#1d4ed8'};margin-top:2px;">${locDisplay}</div>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:6px;flex-wrap:wrap;">
+            <span style="background:${badgeBg};color:${badgeColor};border:1px solid ${badgeBorder};padding:4px 10px;border-radius:20px;font-weight:800;font-size:11.5px;">● ${courierStatus}</span>
             ${etaText ? `<span style="font-size:12px;font-weight:800;color:#1d4ed8;">📅 ETA: ${etaText}</span>` : ''}
           </div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;background:#fff;padding:10px;border-radius:10px;border:1px solid #e2e8f0;">
-            <div><span style="color:#64748b;font-size:11px;">Current Location</span><br><b>${currentLoc || 'In Transit'}</b></div>
-            <div><span style="color:#64748b;font-size:11px;">Origin → Dest</span><br><b>${originText || '-'} → ${destText}</b></div>
-            ${finText ? `<div><span style="color:#64748b;font-size:11px;">FIN No</span><br><b>${finText}</b></div>` : ''}
+            <div><span style="color:#64748b;font-size:11px;">Courier</span><br><b>${carrierLabel}</b></div>
+            <div><span style="color:#64748b;font-size:11px;">Origin → Destination</span><br><b>${originText || '-'} → ${destText}</b></div>
+            <div><span style="color:#64748b;font-size:11px;">Truck No</span><br><b>${truckText || '-'}</b></div>
+            <div><span style="color:#64748b;font-size:11px;">FIN Ctrl No</span><br><b>${finText || '-'}</b></div>
             ${invDateText ? `<div><span style="color:#64748b;font-size:11px;">Invoice Date</span><br><b>${invDateText}</b></div>` : ''}
-            ${truckText ? `<div><span style="color:#64748b;font-size:11px;">Truck No</span><br><b>${truckText}</b></div>` : ''}
-            <div><span style="color:#64748b;font-size:11px;">Courier</span><br><b>${transporter || '-'}</b></div>
+            ${valText ? `<div><span style="color:#64748b;font-size:11px;">Invoice Value</span><br><b>${valText}</b></div>` : ''}
+            ${gpText ? `<div><span style="color:#64748b;font-size:11px;">Gate Pass No</span><br><b>${gpText}${gpDateText ? ' (' + gpDateText + ')' : ''}</b></div>` : ''}
           </div>
           ${scansHtml}
         `;
@@ -818,21 +939,22 @@
       if (shareBtn) {
         shareBtn.onclick = () => {
           const lines = [
-            `*🚚 Live Shipment Tracking (${transporter || 'Courier'})*`,
-            `Waybill / GR: *${cleanGr}*`,
-            `Status: *${statusLabel}*`,
-            currentLoc ? `Current Location: *${currentLoc}*` : '',
+            `*🚚 Courier Location & Status (${carrierLabel})*`,
+            `GR / Docket: *${cleanGr}*`,
+            `🆕 New Courier Status: *${newCourierStatus}*`,
+            `Status: *${courierStatus}*`,
+            `📍 Current Location: *${locDisplay}*`,
             etaText ? `📅 ETA: *${etaText}*` : '',
             finText ? `FIN No: *${finText}*` : '',
-            truckText ? `Truck No: *${truckText}*` : ''
+            truckText ? `Truck No: *${truckText}*` : '',
+            isTci ? `🔗 TCI Express Track: ${tciDirectUrl}` : `🔗 AfterShip Track: ${aftershipUrl}`
           ].filter(Boolean).join('\n');
           window.open(`https://wa.me/?text=${encodeURIComponent(lines)}`, '_blank');
         };
       }
     }
 
-
-    function shareWhatsAppQuote(partNum, partName, mrp, stock, source, binLoc) {
+function shareWhatsAppQuote(partNum, partName, mrp, stock, source, binLoc) {
       const status = Number(stock) > 0 ? `✅ Available (Qty: ${stock})` : `⏳ On Order (4-5 Days)`;
       const locLine = (binLoc && binLoc !== '-') ? `\nBin Location: *${binLoc}*` : '';
       const msg = `*DDLB702 Maruti Genuine Spares*\nPart No: *${partNum}*\nDescription: ${partName}\nMRP: *₹${mrp}*${locLine}\nStatus: ${status}`;
@@ -1410,6 +1532,15 @@
               <div><span style="color:#64748b;">GR:</span> <b style="color:#0f172a;">${d.grNo || '-'}</b></div>
               <div><span style="color:#64748b;">Truck:</span> <b style="color:#0f172a;">${d.truckNo || '-'}</b></div>
             </div>
+            <div style="font-size:11.5px;font-weight:800;color:#0f766e;background:#f0fdfa;border:1px solid #99f6e4;padding:4px 8px;border-radius:7px;margin-bottom:6px;">
+              🆕 Courier Status: ${
+                (d.currLoc && String(d.currLoc).trim().toUpperCase() !== 'NA')
+                  ? ('IN TRANSIT · ' + d.currLoc + (d.currState && String(d.currState).trim().toUpperCase() !== 'NA' ? ' (' + d.currState + ')' : ''))
+                  : ((d.grDate || d.gatePassDate)
+                      ? ('DISPATCHED (' + (d.grDate || d.gatePassDate) + ') · IN TRANSIT')
+                      : (hasGr ? 'DOCKET ASSIGNED · IN TRANSIT' : 'INVOICED / PENDING GR'))
+              }
+            </div>
             ${(d.currLoc && d.currLoc !== 'NA') ? `<div style="font-size:12px;color:#0369a1;margin-bottom:5px;">🧭 Current Loc: <b>${d.currLoc}</b> (${d.currState || ''})</div>` : ''}
             ${(d.eta && d.eta !== 'NA') ? `<div style="font-size:12.5px;font-weight:700;color:var(--green);margin-bottom:6px;">📅 ETA: ${d.eta}</div>` : ''}
             <div class="card-btn-row">
@@ -1435,129 +1566,708 @@
       } catch (e) { modalBody.innerHTML = origHtml; closeModal(); }
     }
 
-    // REORDER & DEAD STOCK
-    async function loadLowStock() {
+    // REORDER & DEAD STOCK (EXACT LIVE SHEET NET REORDER ENGINE)
+    let activeReorderFilter = 'ALL'; // 'ALL' | 'ZERO' | 'LOW'
+    let activeReorderCat = 'ALL';
+    let reorderSortMode = 'SALE'; // 'SALE' (6M High->Low) | 'DDL' (DDL Value High->Low) | 'BIN' (Bin Order)
+    window._ddlbLiveReorderList = null;
+
+    const REORDER_CAT_NAMES = {
+      M: 'Maruti Genuine Spares',
+      AA: 'Accessories',
+      AG: 'Alternative Goods / AGP',
+      MO: 'Oil & Lubricants',
+      MV: 'Maruti Value Parts'
+    };
+
+    function _numVal(c, idx) {
+      if (idx === undefined || idx === null || idx < 0) return 0;
+      const raw = _cellStr(c, idx);
+      const n = Number(String(raw).replace(/[^0-9.-]/g, ''));
+      return Number.isFinite(n) ? n : 0;
+    }
+
+    async function buildLiveReorderData(force = false) {
+      if (!force && window._ddlbLiveReorderList && window._ddlbLiveReorderList.length > 0) {
+        return window._ddlbLiveReorderList;
+      }
+
+      const [
+        consRows,
+        stockRows,
+        oldNewRows,
+        boRows,
+        alloRows,
+        upRows,
+        uiRows,
+        invRows
+      ] = await Promise.all([
+        _parseGvizSheetViaFetchOrJsonp('Part Consumption '),
+        _parseGvizSheetViaFetchOrJsonp('STOCK'),
+        _parseGvizSheetViaFetchOrJsonp('OLD,NEW PART'),
+        _parseGvizSheetViaFetchOrJsonp('BACK ORDER'),
+        _parseGvizSheetViaFetchOrJsonp('ALLOCATION'),
+        _parseGvizSheetViaFetchOrJsonp('UNDER PICKING'),
+        _parseGvizSheetViaFetchOrJsonp('UNDER INVOICE'),
+        _parseGvizSheetViaFetchOrJsonp('INVOICE')
+      ]);
+
+      // 1. Active Pipeline Qty across all 5 order stages (B/O + ALLO + U/P + U/I + INV)
+      const pipeParts = new Map();
+      const addPipe = (rows, pCol, qCol) => {
+        if (!Array.isArray(rows)) return;
+        for (let i = 1; i < rows.length; i++) {
+          const c = rows[i]?.c || [];
+          const pk = normPartKey(normalizeCorruptedPartNumber(_cellStr(c, pCol)));
+          const q = _numVal(c, qCol);
+          if (pk && pk.length >= 5 && q > 0) {
+            pipeParts.set(pk, (pipeParts.get(pk) || 0) + q);
+          }
+        }
+      };
+      addPipe(boRows, 4, 9);
+      addPipe(alloRows, 5, 7);
+      addPipe(upRows, 5, 7);
+      addPipe(uiRows, 6, 8);
+      addPipe(invRows, 4, 6);
+
+      // 2. STOCK lookup (MRP, Bin, Root, and fallback pipeline columns I..L)
+      const stockMap = new Map();
+      if (Array.isArray(stockRows)) {
+        for (let i = 1; i < stockRows.length; i++) {
+          const c = stockRows[i]?.c || [];
+          const pNo = normalizeCorruptedPartNumber(_cellStr(c, 0) || _cellStr(c, 12));
+          const pk = normPartKey(pNo);
+          if (!pk) continue;
+          const rk = normPartKey(normalizeCorruptedPartNumber(_cellStr(c, 1)));
+          const desc = _cellStr(c, 2);
+          const mrp = _numVal(c, 4);
+          const stk = _numVal(c, 5);
+          const bin = (_cellStr(c, 6) || 'NOBIN').toUpperCase() || 'NOBIN';
+          const stkPipe = _numVal(c, 8) + _numVal(c, 9) + _numVal(c, 10) + _numVal(c, 11);
+          if (stkPipe > 0 && !pipeParts.has(pk)) pipeParts.set(pk, stkPipe);
+          if (!stockMap.has(pk)) stockMap.set(pk, { rk, desc, mrp, stk, bin });
+        }
+      }
+
+      // 3. OLD,NEW PART lookup (DDL Purchase Price, MRP, Pack Qty)
+      const priceMap = new Map();
+      if (Array.isArray(oldNewRows)) {
+        for (let i = 1; i < oldNewRows.length; i++) {
+          const c = oldNewRows[i]?.c || [];
+          const pNo = normalizeCorruptedPartNumber(_cellStr(c, 1));
+          const pk = normPartKey(pNo);
+          if (!pk) continue;
+          const pur = _numVal(c, 6);
+          const land = _numVal(c, 7);
+          const mrp = _numVal(c, 8);
+          const pack = Math.max(1, Math.round(_numVal(c, 15) || 1));
+          const ddl = pur > 0 ? pur : (land > 0 ? land : 0);
+          if (!priceMap.has(pk)) priceMap.set(pk, { ddl, mrp, pack });
+        }
+      }
+
+      // 4. Calculate Net Reorder strictly from 'Part Consumption ' (Open for Sale, 6M Sale > 0, Order Deficit < 0)
+      const list = [];
+      const seenKeys = new Set();
+
+      if (Array.isArray(consRows)) {
+        for (let i = 1; i < consRows.length; i++) {
+          const c = consRows[i]?.c || [];
+          const partNum = normalizeCorruptedPartNumber(_cellStr(c, 1));
+          const pk = normPartKey(partNum);
+          if (!pk || seenKeys.has(pk) || partNum.toUpperCase() === 'PART NUMBER') continue;
+
+          const partName = _cellStr(c, 2);
+          const rootNum = normalizeCorruptedPartNumber(_cellStr(c, 3)) || '-';
+          const catRaw = (_cellStr(c, 4) || 'M').trim().toUpperCase();
+          const catCode = REORDER_CAT_NAMES[catRaw] ? catRaw : 'M';
+          const sold6M = _numVal(c, 12);
+          const avgMonthly = _numVal(c, 13);
+          const stock = _numVal(c, 14);
+          const ordGap = _numVal(c, 16);
+          const issueInd = (_cellStr(c, 20) || 'Open for Sale').trim();
+
+          if (issueInd !== 'Open for Sale') continue;
+          if (sold6M <= 0 || ordGap >= 0) continue;
+
+          const grossNeed = Math.ceil(Math.abs(ordGap));
+          const onOrder = Math.round(pipeParts.get(pk) || 0);
+          const netOrder = Math.max(0, grossNeed - onOrder);
+          if (netOrder <= 0) continue;
+
+          const sInfo = stockMap.get(pk);
+          const pInfo = priceMap.get(pk);
+          const mrpVal = (sInfo && sInfo.mrp > 0) ? sInfo.mrp : ((pInfo && pInfo.mrp > 0) ? pInfo.mrp : 0);
+          const ddlVal = (pInfo && pInfo.ddl > 0) ? pInfo.ddl : (mrpVal > 0 ? Number((mrpVal * 0.82).toFixed(2)) : 0);
+          const binLoc = (sInfo && sInfo.bin) || 'NOBIN';
+          const packQty = (pInfo && pInfo.pack) || 1;
+          const ddlOrderValue = Number((netOrder * ddlVal).toFixed(2));
+          const mrpOrderValue = Number((netOrder * mrpVal).toFixed(2));
+
+          seenKeys.add(pk);
+          list.push({
+            partNum,
+            partName: partName || (sInfo && sInfo.desc) || '',
+            rootNum,
+            catCode,
+            catName: REORDER_CAT_NAMES[catCode] || catCode,
+            bin: binLoc,
+            consumed: sold6M,
+            avgMonthly: Number((avgMonthly || (sold6M / 6)).toFixed(2)),
+            stock,
+            onOrder,
+            suggestedOrder: netOrder,
+            packQty,
+            ddlPrice: Number(ddlVal.toFixed(2)),
+            mrp: Number(mrpVal.toFixed(2)),
+            ddlOrderValue,
+            mrpOrderValue,
+            isZeroStock: stock <= 0
+          });
+        }
+      }
+
+      // Sort High-to-Low by 6M Sales (Consumption)
+      list.sort((a, b) => b.consumed - a.consumed || b.ddlOrderValue - a.ddlOrderValue);
+
+      const kpiLowEl = document.getElementById('kpiLow');
+      if (kpiLowEl) kpiLowEl.innerText = list.length;
+
+      window._ddlbLiveReorderList = list;
+      return list;
+    }
+
+    async function loadLowStock(force = false) {
       const box = document.getElementById('lowResults');
-      const sum = document.getElementById('lowSummary');
-      const act = document.getElementById('lowActions');
-      box.innerHTML = '<div class="empty">Loading reorder items... ⏳</div>';
-      const data = await loadAnalytics();
-      if (!data) { box.innerHTML = '<div class="empty">Error loading reorder list.</div>'; return; }
-      const list = data.lowStock || [];
-      sum.style.display = 'block'; act.style.display = 'flex';
-      sum.innerHTML = `⚠️ <b>6M Consumption Reorder:</b> <span style="color:var(--red);font-weight:800;">${data.totalLowCount}</span> fast-moving parts need order`;
-      if (!list.length) { box.innerHTML = '<div class="empty">All fast-moving parts are in stock! 🎉</div>'; return; }
-      box.innerHTML = list.map(item => `
-        <div class="card">
-          <div class="card-accent" style="background:var(--red);"></div>
-          <div class="card-header"><div class="part-num">${item.partNum}</div><div class="bin-badge">📍 ${item.bin || 'NOBIN'}</div></div>
-          <div class="part-desc">${item.partName} · MRP: <b>₹${item.mrp}</b></div>
-          <div class="metrics" style="grid-template-columns:repeat(5, 1fr);">
-            <div><div class="metric-label">6M Sale</div><div class="metric-val">${item.consumed}</div></div>
-            <div><div class="metric-label">Avg/Mo</div><div class="metric-val">${item.avgMonthly}</div></div>
-            <div><div class="metric-label">Stock</div><div class="metric-val ${item.stock > 0 ? 'green' : 'red'}">${item.stock}</div></div>
-            <div><div class="metric-label">On Ord</div><div class="metric-val amber">${item.onOrder}</div></div>
-            <div><div class="metric-label">Order</div><div class="metric-val green" style="background:#dcfce7;border-radius:6px;">+${item.suggestedOrder}</div></div>
+      if (force || !window._ddlbLiveReorderList || !window._ddlbLiveReorderList.length) {
+        box.innerHTML = '<div class="empty">Syncing live 6M Reorder Report from Google Sheet... ⏳</div>';
+      }
+      await buildLiveReorderData(force);
+      renderLiveReorder();
+    }
+
+    function setReorderFilter(mode) {
+      activeReorderFilter = mode;
+      document.getElementById('btnReAll')?.classList.toggle('active', mode === 'ALL');
+      document.getElementById('btnReZero')?.classList.toggle('active', mode === 'ZERO');
+      document.getElementById('btnReLow')?.classList.toggle('active', mode === 'LOW');
+      renderLiveReorder();
+    }
+
+    function setReorderCat(cat) {
+      activeReorderCat = cat;
+      renderLiveReorder();
+    }
+
+    function cycleReorderSort() {
+      const btn = document.getElementById('btnReSort');
+      if (reorderSortMode === 'SALE') {
+        reorderSortMode = 'DDL';
+        if (btn) btn.innerText = '💰 Sort: DDL Value';
+      } else if (reorderSortMode === 'DDL') {
+        reorderSortMode = 'BIN';
+        if (btn) btn.innerText = '📍 Sort: Bin Order';
+      } else {
+        reorderSortMode = 'SALE';
+        if (btn) btn.innerText = '🔥 Sort: 6M Sale (High→Low)';
+      }
+      renderLiveReorder();
+    }
+
+    function _aggregateReorderByCat(items) {
+      const totalDdl = items.reduce((s, x) => s + x.ddlOrderValue, 0);
+      const map = new Map();
+      items.forEach(it => {
+        if (!map.has(it.catCode)) {
+          map.set(it.catCode, {
+            code: it.catCode,
+            name: it.catName || REORDER_CAT_NAMES[it.catCode] || it.catCode,
+            skus: 0,
+            zeroSkus: 0,
+            netQty: 0,
+            ddl: 0,
+            mrp: 0
+          });
+        }
+        const row = map.get(it.catCode);
+        row.skus += 1;
+        if (it.isZeroStock) row.zeroSkus += 1;
+        row.netQty += it.suggestedOrder;
+        row.ddl += it.ddlOrderValue;
+        row.mrp += it.mrpOrderValue;
+      });
+      const arr = Array.from(map.values()).sort((a, b) => b.ddl - a.ddl);
+      arr.forEach(r => {
+        r.share = totalDdl > 0 ? ((r.ddl / totalDdl) * 100).toFixed(1) + '%' : '0.0%';
+      });
+      return arr;
+    }
+
+    function renderLiveReorder() {
+      const list = window._ddlbLiveReorderList;
+      if (!list) return;
+
+      const zeroCnt = list.filter(x => x.isZeroStock).length;
+      const lowCnt = list.length - zeroCnt;
+      const totNetQty = list.reduce((s, x) => s + x.suggestedOrder, 0);
+      const totDdlVal = list.reduce((s, x) => s + x.ddlOrderValue, 0);
+      const totMrpVal = list.reduce((s, x) => s + x.mrpOrderValue, 0);
+      const catSummary = _aggregateReorderByCat(list);
+
+      const bAll = document.getElementById('btnReAll');
+      const bZero = document.getElementById('btnReZero');
+      const bLow = document.getElementById('btnReLow');
+      if (bAll) bAll.innerText = `All (${list.length})`;
+      if (bZero) bZero.innerText = `🔴 Order Now (${zeroCnt})`;
+      if (bLow) bLow.innerText = `🟡 Low Stock (${lowCnt})`;
+
+      const sumEl = document.getElementById('lowSummary');
+      if (sumEl) {
+        sumEl.style.display = 'block';
+        sumEl.innerHTML = `⚠️ <b>6M Reorder Report (Live Sheet):</b> <b class="red">${list.length}</b> SKUs (<b>${totNetQty.toLocaleString('en-IN')}</b> Nos)<br>Net DDL Value: <b style="color:#1d4ed8;">₹${totDdlVal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</b> · MRP: <b>₹${totMrpVal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</b>`;
+      }
+
+      const catBar = document.getElementById('reorderCatFilterBar');
+      if (catBar) {
+        catBar.innerHTML = [
+          `<button type="button" class="btn btn-sm btn-filter ${activeReorderCat === 'ALL' ? 'active' : ''}" onclick="setReorderCat('ALL')">All Cats (${list.length})</button>`,
+          ...catSummary.map(c => `<button type="button" class="btn btn-sm btn-filter ${activeReorderCat === c.code ? 'active' : ''}" onclick="setReorderCat('${c.code}')">${c.code} (${c.skus})</button>`)
+        ].join('');
+      }
+
+      const qFilter = (document.getElementById('reorderSearchInput')?.value || '').trim().toUpperCase();
+      let filtered = list.filter(item => {
+        if (activeReorderFilter === 'ZERO' && !item.isZeroStock) return false;
+        if (activeReorderFilter === 'LOW' && item.isZeroStock) return false;
+        if (activeReorderCat !== 'ALL' && item.catCode !== activeReorderCat) return false;
+        if (!qFilter) return true;
+        return item.partNum.includes(qFilter) ||
+          item.rootNum.includes(qFilter) ||
+          item.partName.toUpperCase().includes(qFilter) ||
+          item.bin.includes(qFilter);
+      });
+
+      if (reorderSortMode === 'DDL') {
+        filtered = [...filtered].sort((a, b) => b.ddlOrderValue - a.ddlOrderValue);
+      } else if (reorderSortMode === 'BIN') {
+        filtered = [...filtered].sort((a, b) => String(a.bin || 'ZZZ').localeCompare(String(b.bin || 'ZZZ')));
+      } else {
+        filtered = [...filtered].sort((a, b) => b.consumed - a.consumed || b.ddlOrderValue - a.ddlOrderValue);
+      }
+
+      const catSummaryHtml = `
+        <div class="card" style="border-left:4px solid #2563eb;background:#f8fafc;margin-bottom:10px;">
+          <div style="font-weight:800;font-size:13px;color:#0f172a;margin-bottom:6px;">
+            📊 Category-Wise 6M Reorder Summary (Tap Category to Filter)
           </div>
-        </div>`).join('');
+          <div style="overflow-x:auto;">
+            <table style="width:100%;border-collapse:collapse;font-size:11px;background:#fff;">
+              <thead>
+                <tr style="background:#dbeafe;color:#1e3a8a;text-align:left;">
+                  <th style="padding:5px 6px;">Category</th>
+                  <th style="padding:5px 6px;">SKUs</th>
+                  <th style="padding:5px 6px;">🔴 0-Stk</th>
+                  <th style="padding:5px 6px;">Net Qty</th>
+                  <th style="padding:5px 6px;">DDL Value</th>
+                  <th style="padding:5px 6px;">Share</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${catSummary.map(r => `
+                  <tr onclick="setReorderCat('${r.code}')" style="border-bottom:1px solid #e2e8f0;cursor:pointer;${activeReorderCat === r.code ? 'background:#eff6ff;' : ''}">
+                    <td style="padding:5px 6px;"><b>${r.code}</b> · ${r.name}</td>
+                    <td style="padding:5px 6px;"><b>${r.skus}</b></td>
+                    <td style="padding:5px 6px;color:#dc2626;"><b>${r.zeroSkus}</b></td>
+                    <td style="padding:5px 6px;"><b>${r.netQty.toLocaleString('en-IN')}</b></td>
+                    <td style="padding:5px 6px;color:#1d4ed8;"><b>₹${r.ddl.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</b></td>
+                    <td style="padding:5px 6px;">${r.share}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+
+      const box = document.getElementById('lowResults');
+      if (!filtered.length) {
+        box.innerHTML = catSummaryHtml + '<div class="empty">No matching reorder items in this filter. 🎉</div>';
+        return;
+      }
+
+      const cardsHtml = filtered.slice(0, 250).map((item, idx) => {
+        const badgeStyle = item.isZeroStock
+          ? 'background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;'
+          : 'background:#fef3c7;color:#b45309;border:1px solid #fcd34d;';
+        const badgeText = item.isZeroStock ? '🔴 ORDER NOW (0 STK)' : '🟡 REORDER (LOW STK)';
+        return `
+          <div class="card">
+            <div class="card-accent" style="background:${item.isZeroStock ? 'var(--red)' : 'var(--amber)'};"></div>
+            <div class="card-header">
+              <div class="part-num"><span style="color:#64748b;font-size:12px;">#${idx + 1}</span> ${item.partNum} <span style="font-size:10.5px;background:#e2e8f0;color:#334155;padding:2px 6px;border-radius:6px;">${item.catCode}</span></div>
+              <div class="bin-badge">📍 ${item.bin || 'NOBIN'}</div>
+            </div>
+            <div style="margin-bottom:5px;">
+              <span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:10.5px;font-weight:800;${badgeStyle}">${badgeText}</span>
+            </div>
+            <div class="part-desc">${item.partName} · Root: <b>${item.rootNum}</b></div>
+            <div class="metrics" style="grid-template-columns:repeat(5, 1fr);">
+              <div><div class="metric-label">6M Sale</div><div class="metric-val" style="color:#0f172a;">${item.consumed}</div></div>
+              <div><div class="metric-label">Avg/Mo</div><div class="metric-val">${item.avgMonthly}</div></div>
+              <div><div class="metric-label">Stock</div><div class="metric-val ${item.stock > 0 ? 'green' : 'red'}">${item.stock}</div></div>
+              <div><div class="metric-label">On Ord</div><div class="metric-val amber">${item.onOrder}</div></div>
+              <div><div class="metric-label">Order</div><div class="metric-val green" style="background:#dcfce7;border-radius:6px;">+${item.suggestedOrder}</div></div>
+            </div>
+            <div class="sub-metrics">
+              <span>DDL: <b style="color:#1d4ed8;">₹${item.ddlPrice}</b> · MRP: <b>₹${item.mrp}</b></span>
+              <span>Order DDL: <b style="color:#1d4ed8;">₹${item.ddlOrderValue.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</b></span>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const moreNote = filtered.length > 250
+        ? `<div class="summary-banner" style="text-align:center;color:#475569;">Showing top 250 of <b>${filtered.length}</b> reorder parts (sorted High→Low 6M Sales). Use Search or Category filter above, or export CSV.</div>`
+        : '';
+
+      box.innerHTML = catSummaryHtml + cardsHtml + moreNote;
     }
 
-    function downloadLowStockCSV() {
-      if (!analyticsCache || !analyticsCache.lowStock) return;
-      const rows = [['Part Number', 'Part Name', 'Bin', 'MRP', '6M Total', 'Monthly Avg', 'Stock', 'On Order', 'Order Qty']];
-      analyticsCache.lowStock.forEach(i => rows.push([i.partNum, `"${String(i.partName).replace(/"/g, '""')}"`, i.bin, i.mrp, i.consumed, i.avgMonthly, i.stock, i.onOrder, i.suggestedOrder]));
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([rows.map(r => r.join(',')).join('\n')], { type: 'text/csv' }));
-      a.download = 'DDLB702_Reorder_List.csv'; a.click();
+    async function downloadLowStockCSV() {
+      const list = await buildLiveReorderData(false);
+      if (!list || !list.length) {
+        showToast('No reorder rows to export');
+        return;
+      }
+      const rows = [['Sl No', 'Status', 'Category', 'Part Number', 'Root Number', 'Part Name', 'Bin', '6M Sold Qty', 'Monthly Avg', 'Current Stock', 'On Order (Pipe)', 'Net Order Qty', 'Unit DDL Price', 'Est. DDL Value', 'Unit MRP', 'Est. MRP Value']];
+      list.forEach((i, idx) => {
+        rows.push([
+          idx + 1, i.isZeroStock ? 'ORDER NOW (0 STOCK)' : 'REORDER (LOW STOCK)',
+          i.catCode, i.partNum, i.rootNum,
+          `"${String(i.partName).replace(/"/g, '""')}"`, i.bin,
+          i.consumed, i.avgMonthly, i.stock, i.onOrder,
+          i.suggestedOrder, i.ddlPrice, i.ddlOrderValue, i.mrp, i.mrpOrderValue
+        ]);
+      });
+      _triggerCsvDownload(`DDLB702_6M_Reorder_Report_${list.length}.csv`, rows);
+      showToast(`✅ Downloaded DDLB702_6M_Reorder_Report_${list.length}.csv`);
     }
 
-    let activeDeadType = 'parts';
+    
+let activeDeadReportMode = 'zero'; // 'zero' = 0-Sale Dead Stock, 'excess' = Excess (>6M Sale)
+    let activeDeadCatFilter = 'ALL';
     let deadSortByBin = false;
-    async function loadDeadStock() {
+    window._ddlbLiveDeadData = null;
+
+    const DEAD_CAT_NAMES = {
+      M: 'Maruti Genuine Spares',
+      AA: 'Accessories',
+      AG: 'Alternative Goods / AGP',
+      MV: 'Maruti Value Parts',
+      MO: 'Oil & Lubricants'
+    };
+
+    async function buildLiveDeadStockData(force = false) {
+      if (!force && window._ddlbLiveDeadData) return window._ddlbLiveDeadData;
+
+      const [consRows, stockRows, oldNewRows] = await Promise.all([
+        _parseGvizSheetViaFetchOrJsonp('Part Consumption '),
+        _parseGvizSheetViaFetchOrJsonp('STOCK'),
+        _parseGvizSheetViaFetchOrJsonp('OLD,NEW PART')
+      ]);
+
+      // Map STOCK by Part Number -> { mrp, bin }
+      const stockMap = new Map();
+      if (Array.isArray(stockRows)) {
+        for (let i = 1; i < stockRows.length; i++) {
+          const c = stockRows[i]?.c || [];
+          const pNo = normalizeCorruptedPartNumber(_cellStr(c, 0) || _cellStr(c, 12));
+          const pk = normPartKey(pNo);
+          if (!pk) continue;
+          const mrp = Number(String(_cellStr(c, 4)).replace(/[^0-9.-]/g, '')) || 0;
+          const bin = (_cellStr(c, 6) || 'NOBIN').toUpperCase() || 'NOBIN';
+          if (!stockMap.has(pk)) stockMap.set(pk, { mrp, bin });
+        }
+      }
+
+      // Map OLD,NEW PART by PART_NUM -> { ddlPrice, mrp }
+      const priceMap = new Map();
+      if (Array.isArray(oldNewRows)) {
+        for (let i = 1; i < oldNewRows.length; i++) {
+          const c = oldNewRows[i]?.c || [];
+          const pNo = normalizeCorruptedPartNumber(_cellStr(c, 1));
+          const pk = normPartKey(pNo);
+          if (!pk) continue;
+          const pur = Number(String(_cellStr(c, 6)).replace(/[^0-9.-]/g, '')) || 0;
+          const land = Number(String(_cellStr(c, 7)).replace(/[^0-9.-]/g, '')) || 0;
+          const mrp = Number(String(_cellStr(c, 8)).replace(/[^0-9.-]/g, '')) || 0;
+          const ddl = pur > 0 ? pur : (land > 0 ? land : 0);
+          priceMap.set(pk, { ddl, mrp });
+        }
+      }
+
+      const zeroList = [];
+      const excessList = [];
+
+      if (Array.isArray(consRows)) {
+        for (let i = 1; i < consRows.length; i++) {
+          const c = consRows[i]?.c || [];
+          const partNum = normalizeCorruptedPartNumber(_cellStr(c, 1));
+          const pk = normPartKey(partNum);
+          if (!pk || partNum === 'PART NUMBER') continue;
+
+          const partName = _cellStr(c, 2);
+          const rootNum = normalizeCorruptedPartNumber(_cellStr(c, 3)) || '-';
+          const catCode = (_cellStr(c, 4) || 'M').trim().toUpperCase();
+          const sold6M = Number(String(_cellStr(c, 12)).replace(/[^0-9.-]/g, '')) || 0;
+          const stkQty = Number(String(_cellStr(c, 14)).replace(/[^0-9.-]/g, '')) || 0;
+
+          if (stkQty <= 0) continue;
+
+          const stkInfo = stockMap.get(pk) || {};
+          const prInfo = priceMap.get(pk) || {};
+          const mrpVal = stkInfo.mrp || prInfo.mrp || 0;
+          const ddlVal = prInfo.ddl > 0 ? prInfo.ddl : Number((mrpVal * 0.82).toFixed(2));
+          const binLoc = stkInfo.bin || 'NOBIN';
+
+          if (sold6M === 0) {
+            zeroList.push({
+              catCode,
+              catName: DEAD_CAT_NAMES[catCode] || catCode,
+              partNum,
+              rootNum,
+              partName,
+              bin: binLoc,
+              sold6M: 0,
+              stock: stkQty,
+              deadQty: stkQty,
+              ddlPrice: Number(ddlVal.toFixed(2)),
+              mrp: Number(mrpVal.toFixed(2)),
+              ddlValue: Number((stkQty * ddlVal).toFixed(2)),
+              mrpValue: Number((stkQty * mrpVal).toFixed(2))
+            });
+          } else if (stkQty > sold6M) {
+            const exQty = Number((stkQty - sold6M).toFixed(2));
+            excessList.push({
+              catCode,
+              catName: DEAD_CAT_NAMES[catCode] || catCode,
+              partNum,
+              rootNum,
+              partName,
+              bin: binLoc,
+              sold6M,
+              stock: stkQty,
+              deadQty: exQty,
+              ddlPrice: Number(ddlVal.toFixed(2)),
+              mrp: Number(mrpVal.toFixed(2)),
+              ddlValue: Number((exQty * ddlVal).toFixed(2)),
+              mrpValue: Number((exQty * mrpVal).toFixed(2))
+            });
+          }
+        }
+      }
+
+      zeroList.sort((a, b) => b.ddlValue - a.ddlValue);
+      excessList.sort((a, b) => b.ddlValue - a.ddlValue);
+
+      const totZeroDdl = zeroList.reduce((s, x) => s + x.ddlValue, 0);
+      const totExDdl = excessList.reduce((s, x) => s + x.ddlValue, 0);
+
+      const kpiZeroEl = document.getElementById('kpiDeadParts');
+      const kpiExEl = document.getElementById('kpiDeadAcc');
+      if (kpiZeroEl) kpiZeroEl.innerText = '₹' + (totZeroDdl / 100000).toFixed(2) + 'L';
+      if (kpiExEl) kpiExEl.innerText = '₹' + (totExDdl / 100000).toFixed(2) + 'L';
+
+      window._ddlbLiveDeadData = { zeroList, excessList };
+      return window._ddlbLiveDeadData;
+    }
+
+    async function loadDeadStock(force = false) {
       const box = document.getElementById('deadResults');
-      if (!analyticsCache) box.innerHTML = '<div class="empty">Loading dead stock report... ⏳</div>';
-      await loadAnalytics();
-      if (analyticsCache) { document.getElementById('deadActions').style.display = 'flex'; renderDeadStock(); }
+      if (force || !window._ddlbLiveDeadData) {
+        box.innerHTML = '<div class="empty">Loading Live Dead Stock & Excess Report from Sheet... ⏳</div>';
+      }
+      await buildLiveDeadStockData(force);
+      renderDeadStock();
+    }
+
+    function switchDeadReportMode(mode) {
+      activeDeadReportMode = mode;
+      activeDeadCatFilter = 'ALL';
+      const bZero = document.getElementById('btnDeadZero');
+      const bEx = document.getElementById('btnDeadExcess');
+      if (bZero) bZero.classList.toggle('active', mode === 'zero');
+      if (bEx) bEx.classList.toggle('active', mode === 'excess');
+      renderDeadStock();
     }
 
     function switchDeadType(type) {
-      activeDeadType = type;
-      document.getElementById('btnDeadParts').classList.toggle('active', type === 'parts');
-      document.getElementById('btnDeadAcc').classList.toggle('active', type === 'acc');
-      if (document.getElementById('btnDeadTools')) document.getElementById('btnDeadTools').classList.toggle('active', type === 'tools');
-      document.getElementById('btnDeadAgp').classList.toggle('active', type === 'agp');
-      if (analyticsCache) renderDeadStock();
+      // Backward compatibility if called from anywhere
+      switchDeadReportMode(type === 'acc' ? 'excess' : 'zero');
+    }
+
+    function setDeadCatFilter(catCode) {
+      activeDeadCatFilter = catCode;
+      renderDeadStock();
     }
 
     function toggleDeadSort() {
       deadSortByBin = !deadSortByBin;
-      document.getElementById('btnDeadSort').innerText = deadSortByBin ? '📍 Sort: Bin Order' : '💰 Sort: High Value';
-      if (analyticsCache) renderDeadStock();
+      const btn = document.getElementById('btnDeadSort');
+      if (btn) btn.innerText = deadSortByBin ? '📍 Sort: Bin Order' : '💰 Sort: High Value';
+      renderDeadStock();
+    }
+
+    function _aggregateDeadByCat(items) {
+      const totalDdl = items.reduce((s, x) => s + x.ddlValue, 0);
+      const map = new Map();
+      items.forEach(it => {
+        if (!map.has(it.catCode)) {
+          map.set(it.catCode, {
+            code: it.catCode,
+            name: it.catName,
+            skus: 0,
+            qty: 0,
+            ddl: 0,
+            mrp: 0
+          });
+        }
+        const row = map.get(it.catCode);
+        row.skus += 1;
+        row.qty += it.deadQty;
+        row.ddl += it.ddlValue;
+        row.mrp += it.mrpValue;
+      });
+      const arr = Array.from(map.values()).sort((a, b) => b.ddl - a.ddl);
+      arr.forEach(r => {
+        r.share = totalDdl > 0 ? ((r.ddl / totalDdl) * 100).toFixed(1) + '%' : '0.0%';
+      });
+      return arr;
     }
 
     function renderDeadStock() {
-      let rawList = activeDeadType === 'parts' ? (analyticsCache.deadParts || []) : activeDeadType === 'acc' ? (analyticsCache.deadAcc || []) : activeDeadType === 'tools' ? (analyticsCache.deadTools || []) : (analyticsCache.deadAgp || []);
-      let list = [...rawList];
-      if (deadSortByBin) list.sort((a, b) => String(a.bin || 'ZZZ').localeCompare(String(b.bin || 'ZZZ')));
-      const totalCnt = activeDeadType === 'parts' ? analyticsCache.totalDeadPartsCount : activeDeadType === 'acc' ? analyticsCache.totalDeadAccCount : (analyticsCache.totalDeadAgpCount || list.length);
-      const totalVal = activeDeadType === 'parts' ? analyticsCache.totalDeadPartsValue : activeDeadType === 'acc' ? analyticsCache.totalDeadAccValue : (analyticsCache.totalDeadAgpValue || 0);
-      const label = activeDeadType === 'parts' ? 'Dead Spare Parts' : activeDeadType === 'acc' ? 'Dead Accessories' : 'Dead AGP Parts';
+      const data = window._ddlbLiveDeadData;
+      if (!data) return;
 
-      const totalDdlStockVal = list.reduce((acc, item) => {
-        const mrpV = Number(item.mrp || 0);
-        const ddlP = Number(item.ddlPrice ?? item.dealerPrice ?? item.dp ?? item.ndp ?? (mrpV * 0.82)) || 0;
-        const qtyV = Number(item.stock || 0);
-        return acc + (ddlP * qtyV);
-      }, 0);
+      const isZeroMode = activeDeadReportMode === 'zero';
+      const baseList = isZeroMode ? data.zeroList : data.excessList;
+      const catSummary = _aggregateDeadByCat(baseList);
 
-      const sum = document.getElementById('deadSummary');
-      sum.style.display = 'block';
-      sum.innerHTML = `💤 <b>${label}:</b> ${totalCnt} items · Locked MRP Value: <b class="red">₹${(totalVal || 0).toLocaleString('en-IN')}</b> · <b>DDL Stock Value: <span style="color:#1d4ed8;">₹${Math.round(totalDdlStockVal).toLocaleString('en-IN')}</span></b>`;
+      const totSkus = baseList.length;
+      const totQty = baseList.reduce((s, x) => s + x.deadQty, 0);
+      const totDdl = baseList.reduce((s, x) => s + x.ddlValue, 0);
+      const totMrp = baseList.reduce((s, x) => s + x.mrpValue, 0);
+
+      const bZero = document.getElementById('btnDeadZero');
+      const bEx = document.getElementById('btnDeadExcess');
+      if (bZero) bZero.innerText = `💤 0-Sale Dead (${data.zeroList.length})`;
+      if (bEx) bEx.innerText = `📦 Excess >6M (${data.excessList.length})`;
+
+      const sumEl = document.getElementById('deadSummary');
+      if (sumEl) {
+        sumEl.style.display = 'block';
+        sumEl.innerHTML = isZeroMode
+          ? `💤 <b>0-Sale Dead Stock (6M Sale = 0):</b> <b>${totSkus}</b> SKUs · Qty: <b>${totQty.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</b><br>DDL Value: <b style="color:#1d4ed8;">₹${totDdl.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</b> · MRP Value: <b class="red">₹${totMrp.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</b>`
+          : `📦 <b>Excess Dead Stock (Stock &gt; 6M Sale):</b> <b>${totSkus}</b> SKUs · Excess Qty: <b>${totQty.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</b><br>Excess DDL: <b style="color:#b45309;">₹${totDdl.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</b> · Excess MRP: <b class="red">₹${totMrp.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</b>`;
+      }
+
+      // Render category filter pills
+      const catBar = document.getElementById('deadCatFilterBar');
+      if (catBar) {
+        const pills = [
+          `<button type="button" class="btn btn-sm btn-filter ${activeDeadCatFilter === 'ALL' ? 'active' : ''}" onclick="setDeadCatFilter('ALL')">All (${totSkus})</button>`,
+          ...catSummary.map(c =>
+            `<button type="button" class="btn btn-sm btn-filter ${activeDeadCatFilter === c.code ? 'active' : ''}" onclick="setDeadCatFilter('${c.code}')">${c.code} (${c.skus})</button>`
+          )
+        ];
+        catBar.innerHTML = pills.join('');
+      }
+
+      const qFilter = (document.getElementById('deadSearchInput')?.value || '').trim().toUpperCase();
+      let filtered = baseList.filter(item => {
+        if (activeDeadCatFilter !== 'ALL' && item.catCode !== activeDeadCatFilter) return false;
+        if (!qFilter) return true;
+        return item.partNum.includes(qFilter) ||
+          item.rootNum.includes(qFilter) ||
+          item.partName.toUpperCase().includes(qFilter) ||
+          item.bin.includes(qFilter) ||
+          item.catCode.includes(qFilter);
+      });
+
+      if (deadSortByBin) {
+        filtered = [...filtered].sort((a, b) => String(a.bin || 'ZZZ').localeCompare(String(b.bin || 'ZZZ')));
+      }
+
+      const summaryTableHtml = `
+        <div class="card" style="border-left:4px solid ${isZeroMode ? '#0f766e' : '#d97706'};background:#f8fafc;margin-bottom:10px;">
+          <div style="font-weight:800;font-size:13px;color:#0f172a;margin-bottom:6px;">
+            📊 ${isZeroMode ? '0-Sale Dead Stock Category Summary' : 'Excess Stock (>6M Sale) Category Summary'}
+          </div>
+          <div style="overflow-x:auto;">
+            <table style="width:100%;border-collapse:collapse;font-size:11px;background:#fff;">
+              <thead>
+                <tr style="background:${isZeroMode ? '#e2e8f0' : '#fef3c7'};color:#0f172a;text-align:left;">
+                  <th style="padding:5px 6px;">Category</th>
+                  <th style="padding:5px 6px;">SKUs</th>
+                  <th style="padding:5px 6px;">${isZeroMode ? 'Qty' : 'Excess Qty'}</th>
+                  <th style="padding:5px 6px;">DDL Value</th>
+                  <th style="padding:5px 6px;">Share</th>
+                  <th style="padding:5px 6px;">MRP Value</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${catSummary.map(r => `
+                  <tr onclick="setDeadCatFilter('${r.code}')" style="border-bottom:1px solid #e2e8f0;cursor:pointer;${activeDeadCatFilter === r.code ? 'background:#eff6ff;' : ''}">
+                    <td style="padding:5px 6px;"><b>${r.code}</b> · ${r.name}</td>
+                    <td style="padding:5px 6px;"><b>${r.skus}</b></td>
+                    <td style="padding:5px 6px;">${r.qty.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</td>
+                    <td style="padding:5px 6px;color:#1d4ed8;"><b>₹${r.ddl.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</b></td>
+                    <td style="padding:5px 6px;">${r.share}</td>
+                    <td style="padding:5px 6px;">₹${r.mrp.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+
       const box = document.getElementById('deadResults');
-      if (!list.length) { box.innerHTML = '<div class="empty">No dead stock items found.</div>'; return; }
-      box.innerHTML = list.map((item, idx) => {
-        const mrpVal = Number(item.mrp || 0);
-        const ddlVal = Number(item.ddlPrice ?? item.dealerPrice ?? item.dp ?? item.ndp ?? (mrpVal * 0.82)).toFixed(2);
-        const ddlStockVal = Math.round(Number(ddlVal) * (Number(item.stock) || 0));
-        const lossVal = item.totalLoss || item.deadValue || item.value || Math.round(mrpVal * (item.stock || 0));
-        return `
-          <div class="card">
-            <div class="card-accent" style="background:var(--amber);"></div>
-            <div class="card-header">
-              <div class="part-num"><span style="color:#64748b;font-size:12px;">#${idx + 1}</span> ${item.partNum}</div>
-              <div class="bin-badge" style="background:#fef3c7;color:#b45309;">📍 ${item.bin}</div>
-            </div>
-            <div class="part-desc">${item.partName}</div>
-            <div class="metrics" style="grid-template-columns:repeat(4, 1fr);">
-              <div><div class="metric-label">Dead Qty</div><div class="metric-val">${item.stock}</div></div>
-              <div><div class="metric-label">MRP</div><div class="metric-val">₹${mrpVal}</div></div>
-              <div><div class="metric-label">DDL Price</div><div class="metric-val" style="color:#1d4ed8;">₹${ddlVal}</div></div>
-              <div><div class="metric-label">Total Loss</div><div class="metric-val red">₹${Number(lossVal).toLocaleString('en-IN')}</div></div>
-            </div>
-            <div class="sub-metrics"><span>DDL Stock Value: <b style="color:#1d4ed8;">₹${ddlStockVal.toLocaleString('en-IN')}</b></span><span>MRP Stock Value: <b>₹${Number(lossVal).toLocaleString('en-IN')}</b></span></div>
-            <div class="card-btn-row">
-              <button class="btn btn-quote" onclick="shareWhatsAppQuote('${item.partNum}', '${String(item.partName || '').replace(/'/g, '')}', ${mrpVal}, ${item.stock}, 'DDLB702', '${item.bin}')">📲 Offer / Share</button>
-            </div>
-          </div>`;
-      }).join('');
-    }
+      if (!filtered.length) {
+        box.innerHTML = summaryTableHtml + '<div class="empty">No matching parts in this category.</div>';
+        return;
+      }
 
-        function classifyDeadItemCategory(pNo, pName, extraRowText) {
-      const partU = String(pNo || '').trim().toUpperCase();
-      const nameU = String(pName || '').trim().toUpperCase();
-      const rowU = String(extraRowText || '').trim().toUpperCase();
+      const cardsHtml = filtered.slice(0, 250).map((item, idx) => `
+        <div class="card">
+          <div class="card-accent" style="background:${isZeroMode ? 'var(--red)' : 'var(--amber)'};"></div>
+          <div class="card-header">
+            <div class="part-num"><span style="color:#64748b;font-size:12px;">#${idx + 1}</span> ${item.partNum} <span style="font-size:10.5px;background:#e2e8f0;color:#334155;padding:2px 6px;border-radius:6px;">${item.catCode}</span></div>
+            <div class="bin-badge" style="background:#fef3c7;color:#b45309;">📍 ${item.bin}</div>
+          </div>
+          <div class="part-desc">${item.partName} · Root: <b>${item.rootNum}</b></div>
+          <div class="metrics" style="grid-template-columns:repeat(4, 1fr);">
+            <div><div class="metric-label">${isZeroMode ? 'Dead Qty' : 'Excess Qty'}</div><div class="metric-val">${item.deadQty}</div></div>
+            <div><div class="metric-label">${isZeroMode ? '6M Sale' : 'Stock / 6M'}</div><div class="metric-val">${isZeroMode ? '0' : item.stock + '/' + item.sold6M}</div></div>
+            <div><div class="metric-label">DDL Price</div><div class="metric-val" style="color:#1d4ed8;">₹${item.ddlPrice}</div></div>
+            <div><div class="metric-label">MRP</div><div class="metric-val">₹${item.mrp}</div></div>
+          </div>
+          <div class="sub-metrics">
+            <span>${isZeroMode ? 'DDL Value' : 'Excess DDL'}: <b style="color:#1d4ed8;">₹${item.ddlValue.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</b></span>
+            <span>${isZeroMode ? 'MRP Value' : 'Excess MRP'}: <b class="red">₹${item.mrpValue.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</b></span>
+          </div>
+          <div class="card-btn-row">
+            <button class="btn btn-quote" onclick="shareWhatsAppQuote('${item.partNum}', '${String(item.partName || '').replace(/'/g, '')}', ${item.mrp}, ${item.stock}, 'DDLB702', '${item.bin}')">📲 Offer / Share</button>
+          </div>
+        </div>
+      `).join('');
 
-      // 1. Explicit column tag if present in sheet row
-      if (/\bTOOLS?\b/.test(rowU) || /\b(WRENCH|PULLER|GAUGE|SCANNER|TORQUE|SPANNER|PLIERS?|SCREWDRIVER|HAMMER|JACK|DIAGNOSTIC|TESTER|CALIPER|MICROMETER|RATCHET)\b/.test(nameU)) {
-        return 'Tools';
-      }
-      if (/\bAGP\b/.test(rowU) || /^(99000M24120|99000M241)/.test(partU) || /\b(ENGINE OIL|GEAR OIL|BRAKE FLUID|COOLANT|GREASE|LUBE|LUBRICANT|ATF|CVT FLUID)\b/.test(nameU)) {
-        return 'AGP';
-      }
-      if (/\b(ACCESSORIES|ACCESSORY|ACC)\b/.test(rowU) || /^(990J0|99000M24|75901|72111|99000M99)/.test(partU) || /\b(MAT|COVER|VISOR|MUD FLAP|GARNISH|SEAT COVER|CARPET|PERFUME|SCUFF PLATE|DOOR GUARD|SUNSHADE|ARM REST)\b/.test(nameU)) {
-        return 'Accessories';
-      }
-      return 'Spares';
+      const moreNote = filtered.length > 250
+        ? `<div class="summary-banner" style="text-align:center;color:#475569;">Showing top 250 of <b>${filtered.length}</b> items. Use Search box or Category filter above, or export full CSV.</div>`
+        : '';
+
+      box.innerHTML = summaryTableHtml + cardsHtml + moreNote;
     }
 
     function _triggerCsvDownload(filename, rows) {
@@ -1570,101 +2280,40 @@
     }
 
     async function downloadDeadStockCSV() {
-      showToast('Preparing 4 separate Dead Stock CSVs (Spares, Accessories, Tools, AGP)... ⏳');
-      const buckets = { Spares: [], Accessories: [], Tools: [], AGP: [] };
-      const seenPart = new Set();
+      const data = await buildLiveDeadStockData(false);
+      const isZeroMode = activeDeadReportMode === 'zero';
+      const list = isZeroMode ? data.zeroList : data.excessList;
+      if (!list.length) {
+        showToast('No dead stock rows to export');
+        return;
+      }
 
-      try {
-        const stockRows = await _parseGvizSheetViaFetchOrJsonp('STOCK');
-        if (Array.isArray(stockRows) && stockRows.length > 10) {
-          stockRows.forEach((r, idx) => {
-            if (idx === 0) return;
-            const c = r.c || [];
-            const pNo = normalizeCorruptedPartNumber(_cellStr(c, 0) || _cellStr(c, 12));
-            if (!pNo || pNo === 'PART NO' || pNo === 'PART NUMBER') return;
+      const header = isZeroMode
+        ? ['Sl No', 'Category', 'Category Name', 'Part Number', 'Root Number', 'Part Name', 'Bin', '6M Sold', 'Current Stock', 'Unit DDL Price', 'Total DDL Value', 'Unit MRP', 'Total MRP Value']
+        : ['Sl No', 'Category', 'Category Name', 'Part Number', 'Root Number', 'Part Name', 'Bin', '6M Sold', 'Current Stock', 'Excess Qty', 'Unit DDL Price', 'Excess DDL Value', 'Unit MRP', 'Excess MRP Value'];
 
-            const rNo = normalizeCorruptedPartNumber(_cellStr(c, 1));
-            const pName = _cellStr(c, 2);
-            const col3Val = Number(String(_cellStr(c, 3)).replace(/[^0-9.-]/g, '')) || 0;
-            const mrpVal = Number(String(_cellStr(c, 4)).replace(/[^0-9.-]/g, '')) || 0;
-            const stkQty = Number(String(_cellStr(c, 5)).replace(/[^0-9.-]/g, '')) || 0;
-            const binLoc = (_cellStr(c, 6) || 'NOBIN').toUpperCase() || 'NOBIN';
-            const sale6M = Number(String(_cellStr(c, 7)).replace(/[^0-9.-]/g, '')) || 0;
-
-            // Dead stock rule: stock > 0 and 6M consumption/sale == 0
-            if (stkQty <= 0 || sale6M > 0) return;
-
-            const rowAllText = c.map((_, ci) => _cellStr(c, ci)).join(' ');
-            const cat = classifyDeadItemCategory(pNo, pName, rowAllText);
-            const uniqKey = cat + '_' + pNo;
-            if (seenPart.has(uniqKey)) return;
-            seenPart.add(uniqKey);
-
-            const ddlPrice = col3Val > 0 && col3Val <= mrpVal ? col3Val : Number((mrpVal * 0.82).toFixed(2));
-            buckets[cat].push({
-              category: cat,
-              partNum: pNo,
-              rootNum: rNo || '-',
-              partName: pName,
-              bin: binLoc,
-              stock: stkQty,
-              ddlPrice,
-              mrp: mrpVal,
-              ddlStockValue: Number((ddlPrice * stkQty).toFixed(2)),
-              mrpStockValue: Number((mrpVal * stkQty).toFixed(2))
-            });
-          });
-        }
-      } catch (e) {}
-
-      const header = [
-        'Sl No',
-        'Category',
-        'Part Number',
-        'Root Number',
-        'Part Name',
-        'Bin',
-        'Dead Qty',
-        'DDL Price',
-        'MRP',
-        'DDL Stock Value',
-        'MRP Total Value'
-      ];
-
-      const catKeys = ['Spares', 'Accessories', 'Tools', 'AGP'];
-      let exportedCount = 0;
-
-      catKeys.forEach((catName, i) => {
-        const list = buckets[catName] || [];
-        if (!list.length) return;
-        list.sort((a, b) => b.mrpStockValue - a.mrpStockValue);
-        const rows = [header];
-        list.forEach((item, idx) => {
+      const rows = [header];
+      list.forEach((item, idx) => {
+        if (isZeroMode) {
           rows.push([
-            idx + 1,
-            item.category,
-            item.partNum,
-            item.rootNum,
-            `"${String(item.partName || '').replace(/"/g, '""')}"`,
-            item.bin,
-            item.stock,
-            item.ddlPrice,
-            item.mrp,
-            item.ddlStockValue,
-            item.mrpStockValue
+            idx + 1, item.catCode, `"${item.catName}"`, item.partNum, item.rootNum,
+            `"${String(item.partName || '').replace(/"/g, '""')}"`, item.bin,
+            item.sold6M, item.stock, item.ddlPrice, item.ddlValue, item.mrp, item.mrpValue
           ]);
-        });
-        setTimeout(() => {
-          _triggerCsvDownload(`DDLB702_Dead_${catName}_${list.length}.csv`, rows);
-        }, i * 350);
-        exportedCount++;
+        } else {
+          rows.push([
+            idx + 1, item.catCode, `"${item.catName}"`, item.partNum, item.rootNum,
+            `"${String(item.partName || '').replace(/"/g, '""')}"`, item.bin,
+            item.sold6M, item.stock, item.deadQty, item.ddlPrice, item.ddlValue, item.mrp, item.mrpValue
+          ]);
+        }
       });
 
-      if (exportedCount > 0) {
-        showToast(`✅ Downloading ${exportedCount} separate CSV files (Spares, Accessories, Tools, AGP)!`);
-      } else {
-        showToast('No dead stock rows found in STOCK sheet');
-      }
+      const fname = isZeroMode
+        ? `DDLB702_Zero_Sale_Dead_Stock_${list.length}.csv`
+        : `DDLB702_Excess_Dead_Stock_${list.length}.csv`;
+      _triggerCsvDownload(fname, rows);
+      showToast(`✅ Downloaded ${fname}`);
     }
 
 // STOCK / BIN UPDATE MODAL
@@ -1930,7 +2579,7 @@
         }
 
         const cbName = '__ddlbBulkCb_' + sheetName.replace(/[^A-Z0-9]/gi, '') + '_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
-        const timer = setTimeout(() => { cleanup(); resolve([]); }, 3500);
+        const timer = setTimeout(() => { cleanup(); resolve([]); }, 9000);
         function cleanup() {
           clearTimeout(timer);
           delete window[cbName];
@@ -2216,14 +2865,32 @@
           });
         }
 
-        const [res, bulkIdx] = await Promise.all([
-          fetch(`${API_URL}?action=advisor_orders`),
+        const [apiRaw, sheetAdvRows, bulkIdx] = await Promise.all([
+          _fetchJsonFast(`${API_URL}?action=advisor_orders`, 6000),
+          _parseGvizSheetViaFetchOrJsonp('ADVISOR_ORDERS'),
           getBulkRootAndPipelineIndex(force)
         ]);
-        const rawList = await res.json();
-        const list = Array.isArray(rawList) ? rawList : [];
 
-        // Register advisor part numbers before normalization
+        let list = Array.isArray(apiRaw) ? apiRaw : [];
+        if (!list.length && Array.isArray(sheetAdvRows) && sheetAdvRows.length > 1) {
+          for (let i = 1; i < sheetAdvRows.length; i++) {
+            const c = sheetAdvRows[i]?.c || [];
+            const advName = _cellStr(c, 1);
+            const pNo = _cellStr(c, 3);
+            if (!advName && !pNo) continue;
+            list.push({
+              date: _cellStr(c, 0),
+              advisor: advName || 'Advisor',
+              phone: _cellStr(c, 2),
+              partNo: pNo,
+              jc: _cellStr(c, 4) || '-',
+              partName: _cellStr(c, 5),
+              details: _cellStr(c, 6),
+              stage: 'PENDING / NOT ORDERED'
+            });
+          }
+        }
+
         list.forEach(it => {
           registerKnownPartNumber(it.partNo);
           registerKnownPartNumber(it.partNum);
@@ -2251,160 +2918,87 @@
           const reqKey = normPartKey(pNo);
           const familyKeys = bulkIdx.getFamilyKeys(pNo);
 
-          // 1. Collect Direct Stock vs Root Stock
-          const familyStockRows = [];
+          const sDirect = bulkIdx.stockByKey.get(reqKey);
+          const directQty = sDirect ? (Number(sDirect.stock) || 0) : 0;
+          const directBin = (sDirect && sDirect.bin && sDirect.bin !== 'NOBIN') ? sDirect.bin : (sDirect?.bin || '');
+
+          // Root/alternate parts in the same root family with stock > 0
+          const rootStockRows = [];
           familyKeys.forEach(fk => {
-            const sRow = bulkIdx.stockByKey.get(fk);
-            if (sRow) familyStockRows.push(sRow);
-          });
-
-          const directStockRows = familyStockRows.filter(r => normPartKey(r.partNum) === reqKey);
-          const rootStockRows = familyStockRows.filter(r => normPartKey(r.partNum) !== reqKey && Number(r.stock) > 0);
-          const inStockRows = familyStockRows.filter(r => Number(r.stock) > 0);
-
-          // 2. Collect ALL pipeline stages across exact part + entire root-number family
-          const allStageHits = [];
-          familyKeys.forEach(fk => {
-            const pHits = bulkIdx.pipelineByKey.get(fk) || [];
-            pHits.forEach(h => allStageHits.push(h));
-          });
-
-          familyStockRows.forEach(sr => {
-            if ((Number(sr.inv) || 0) > 0) allStageHits.push({ partNum: sr.partNum, stage: 'INVOICE', priority: 5, qty: sr.inv, orderNo: '', finNo: '', date: '', eta: '' });
-            if ((Number(sr.up) || 0) > 0) allStageHits.push({ partNum: sr.partNum, stage: 'UNDER PICKING', priority: 3, qty: sr.up, orderNo: '', finNo: '', date: '', eta: '' });
-            if ((Number(sr.allo) || 0) > 0) allStageHits.push({ partNum: sr.partNum, stage: 'ALLOCATION', priority: 2, qty: sr.allo, orderNo: '', finNo: '', date: '', eta: '' });
-            if ((Number(sr.bo) || 0) > 0) allStageHits.push({ partNum: sr.partNum, stage: 'BACK ORDER', priority: 1, qty: sr.bo, orderNo: '', finNo: '', date: '', eta: '' });
-          });
-
-          // Aggregate qty and metadata by (partNum + stage)
-          const stageAggMap = new Map();
-          allStageHits.forEach(h => {
-            const sk = normPartKey(h.partNum) + '_' + h.stage;
-            if (!stageAggMap.has(sk)) {
-              stageAggMap.set(sk, { ...h });
-            } else {
-              const prev = stageAggMap.get(sk);
-              if (!prev.orderNo && h.orderNo) prev.orderNo = h.orderNo;
-              if (!prev.finNo && h.finNo) prev.finNo = h.finNo;
-              if (!prev.date && h.date) prev.date = h.date;
-              if (!prev.eta && h.eta) prev.eta = h.eta;
+            if (fk === reqKey) return;
+            const sr = bulkIdx.stockByKey.get(fk);
+            if (sr && (Number(sr.stock) || 0) > 0) {
+              rootStockRows.push(sr);
             }
           });
 
-          const uniqueStages = Array.from(stageAggMap.values()).sort((a, b) => {
-            if (b.priority !== a.priority) return b.priority - a.priority;
-            const aExact = normPartKey(a.partNum) === reqKey ? 1 : 0;
-            const bExact = normPartKey(b.partNum) === reqKey ? 1 : 0;
-            return bExact - aExact;
+          const inStock = directQty > 0 || rootStockRows.length > 0;
+
+          // Collect pipeline hits across exact part AND root family
+          const stageAggMap = new Map();
+          familyKeys.forEach(fk => {
+            const pHits = bulkIdx.pipelineByKey.get(fk) || [];
+            pHits.forEach(h => {
+              const sk = normPartKey(h.partNum) + '_' + h.stage;
+              if (!stageAggMap.has(sk)) {
+                stageAggMap.set(sk, { ...h });
+              } else {
+                const prev = stageAggMap.get(sk);
+                if (!prev.orderNo && h.orderNo) prev.orderNo = h.orderNo;
+                if (!prev.finNo && h.finNo) prev.finNo = h.finNo;
+                if (!prev.date && h.date) prev.date = h.date;
+                if (!prev.eta && h.eta) prev.eta = h.eta;
+              }
+            });
           });
 
+          familyKeys.forEach(fk => {
+            const sr = bulkIdx.stockByKey.get(fk);
+            if (!sr) return;
+            if ((Number(sr.inv) || 0) > 0 && !stageAggMap.has(fk + '_INVOICE') && !stageAggMap.has(fk + '_DISPATCHED')) {
+              stageAggMap.set(fk + '_INVOICE', { partNum: sr.partNum, stage: 'INVOICE', priority: 5, qty: sr.inv });
+            }
+            if ((Number(sr.up) || 0) > 0 && !stageAggMap.has(fk + '_UNDER PICKING')) {
+              stageAggMap.set(fk + '_UNDER PICKING', { partNum: sr.partNum, stage: 'UNDER PICKING', priority: 3, qty: sr.up });
+            }
+            if ((Number(sr.allo) || 0) > 0 && !stageAggMap.has(fk + '_ALLOCATION')) {
+              stageAggMap.set(fk + '_ALLOCATION', { partNum: sr.partNum, stage: 'ALLOCATION', priority: 2, qty: sr.allo });
+            }
+            if ((Number(sr.bo) || 0) > 0 && !stageAggMap.has(fk + '_BACK ORDER')) {
+              stageAggMap.set(fk + '_BACK ORDER', { partNum: sr.partNum, stage: 'BACK ORDER', priority: 1, qty: sr.bo });
+            }
+          });
+
+          const uniqueStages = Array.from(stageAggMap.values()).sort((a, b) => b.priority - a.priority);
           const resolvedName = item.partName
-            || (directStockRows[0] && directStockRows[0].partName)
-            || (inStockRows[0] && inStockRows[0].partName)
-            || (familyStockRows[0] && familyStockRows[0].partName)
+            || (sDirect && sDirect.partName)
+            || (rootStockRows[0] && rootStockRows[0].partName)
             || '';
 
-          const directQty = directStockRows.reduce((sum, r) => sum + (Number(r.stock) || 0), 0);
-          const directBin = directStockRows.find(r => r.bin && r.bin !== 'NOBIN')?.bin || (directStockRows[0]?.bin || '');
-
-          const topStage = uniqueStages[0] || null;
-          let primaryBadge = 'PENDING / NOT ORDERED';
-          if (inStockRows.length > 0 && topStage) {
-            const topStText = normPartKey(topStage.partNum) !== reqKey ? `ROOT ${topStage.stage}` : topStage.stage;
-            primaryBadge = `IN STOCK (${inStockRows.reduce((s, r) => s + Number(r.stock || 0), 0)} NOS) + ${topStText}`;
-          } else if (inStockRows.length > 0) {
-            const top = inStockRows[0];
-            primaryBadge = normPartKey(top.partNum) !== reqKey
-              ? `ROOT STOCK: ${top.partNum} (${top.stock} NOS · ${top.bin || 'NOBIN'})`
-              : `IN STOCK (${top.stock} NOS · ${top.bin || 'NOBIN'})`;
-          } else if (topStage) {
-            primaryBadge = normPartKey(topStage.partNum) !== reqKey
-              ? `ROOT ${topStage.stage}: ${topStage.partNum}`
-              : topStage.stage;
+          let stageLabel = item.stage || 'PENDING / NOT ORDERED';
+          if (directQty > 0) {
+            stageLabel = `IN STOCK (${directQty} NOS · ${directBin || 'NOBIN'})`;
+          } else if (rootStockRows.length > 0) {
+            const topRoot = rootStockRows[0];
+            stageLabel = `ROOT STOCK: ${topRoot.partNum} (${topRoot.stock} NOS · ${topRoot.bin || 'NOBIN'})`;
+          } else if (uniqueStages.length > 0) {
+            const topSt = uniqueStages[0];
+            stageLabel = normPartKey(topSt.partNum) !== reqKey
+              ? `ROOT ${topSt.stage}: ${topSt.partNum}`
+              : topSt.stage;
           }
 
           return {
             ...item,
             partName: resolvedName,
-            inStock: inStockRows.length > 0,
+            inStock,
             directQty,
             directBin,
             rootStockRows,
             stageList: uniqueStages,
-            stage: primaryBadge
+            stage: stageLabel
           };
         });
-
-        // Confirm DISPATCHED / FIN / ETA via `track_part` for parts in INVOICE or PENDING
-        const checkIndices = enriched
-          .map((it, idx) => {
-            const st = String(it.stage || '').toUpperCase();
-            return (it.partNo && (st.includes('PENDING') || st.includes('INVOICE'))) ? idx : -1;
-          })
-          .filter(idx => idx !== -1);
-
-        if (checkIndices.length > 0) {
-          const trackMap = new Map();
-          const fallbackTasks = checkIndices.map(idx => async () => {
-            const it = enriched[idx];
-            const reqKey = normPartKey(it.partNo);
-            const famParts = bulkIdx.getFamilyKeys(it.partNo)
-              .map(k => (bulkIdx.stockByKey.get(k) && bulkIdx.stockByKey.get(k).partNum) || k)
-              .slice(0, 3);
-            if (!famParts.includes(it.partNo)) famParts.unshift(it.partNo);
-
-            for (const cand of famParts.slice(0, 3)) {
-              const hits = await _trackPartOnceCached(cand, trackMap);
-              if (hits && hits.length > 0) {
-                hits.sort((a, b) => getOrderStagePriority(b) - getOrderStagePriority(a));
-                const top = hits[0];
-                const matchedNo = normalizeCorruptedPartNumber(top.partNum || cand, cand);
-                const baseStage = top.tracking ? 'DISPATCHED' : expandOrderStatusName(top.stage || '');
-                const orderNo = (top.details && (top.details['MSIL Order No'] || top.details['Dlr Order No'] || top.details['Dealer Order No'])) || '';
-                const finNo = (top.tracking && top.tracking.finNo) || (top.details && top.details['FIN Ctrl No']) || '';
-                const invDate = (top.details && (top.details['Invoice_Date'] || top.details['Invoice Date'] || top.details['ORD_DATE'])) || '';
-                const eta = (top.tracking && top.tracking.eta && top.tracking.eta !== 'NA')
-                  ? String(top.tracking.eta).replace(/\s*23:59:59.*$/i, '').trim()
-                  : '';
-
-                const updatedStages = (it.stageList || []).filter(s => !(normPartKey(s.partNum) === normPartKey(matchedNo) && (s.stage === 'INVOICE' || s.stage === baseStage)));
-                const tpTr = (top.tracking && top.tracking.transporter) || '';
-                const tpGr = (top.tracking && top.tracking.grNo) || '';
-                const tpFrom = (top.tracking && top.tracking.location) || (top.details && (top.details['Location'] || top.details['LOCATION'])) || '';
-                updatedStages.unshift({
-                  partNum: matchedNo,
-                  stage: baseStage,
-                  priority: getOrderStagePriority(top),
-                  qty: Number((top.details && (top.details['Pick Qty'] || top.details['Order Qty'] || top.details['UND_PICK_QTY'])) || 1),
-                  orderNo,
-                  finNo,
-                  date: invDate,
-                  eta,
-                  transporter: tpTr,
-                  grNo: tpGr,
-                  fromLoc: tpFrom
-                });
-
-                const isRootMatched = normPartKey(matchedNo) !== reqKey;
-                const stageBadgeText = isRootMatched ? `ROOT ${baseStage}: ${matchedNo}` : baseStage;
-                enriched[idx] = {
-                  ...it,
-                  partName: it.partName || top.partName || '',
-                  stageList: updatedStages,
-                  stage: it.inStock
-                    ? `IN STOCK (${(it.directQty || 0) + (it.rootStockRows || []).reduce((s, r) => s + Number(r.stock || 0), 0)} NOS) + ${stageBadgeText}`
-                    : stageBadgeText
-                };
-                break;
-              }
-            }
-          });
-
-          await Promise.race([
-            runWithConcurrency(fallbackTasks, 6),
-            new Promise(resolve => setTimeout(resolve, 6500))
-          ]);
-        }
 
         window.advisorCache = advisorCache = enriched;
         renderAdvisorGroups(advisorCache);
@@ -2419,6 +3013,9 @@
 
     function _stageRankAndTheme(rawStage, inStock) {
       const s = String(rawStage || '').toUpperCase();
+      if (inStock || s.includes('IN STOCK') || s.includes('ROOT STOCK')) {
+        return { rank: 1, label: 'In stock', icon: '✅', color: '#15803d', bg: '#dcfce7', border: '#16a34a' };
+      }
       if (s.includes('DISPATCH')) {
         return { rank: 2, label: 'Dispatch', icon: '🚚', color: '#3730a3', bg: '#e0e7ff', border: '#4f46e5' };
       }
@@ -2437,16 +3034,22 @@
       if (s.includes('BACK ORDER')) {
         return { rank: 7, label: 'Back order', icon: '⏳', color: '#b91c1c', bg: '#fee2e2', border: '#ef4444' };
       }
-      if (inStock || s.includes('IN STOCK') || s.includes('ROOT STOCK')) {
-        return { rank: 1, label: 'In stock', icon: '✅', color: '#15803d', bg: '#dcfce7', border: '#16a34a' };
-      }
       return { rank: 8, label: 'Pending', icon: '🔴', color: '#9f1239', bg: '#ffe4e6', border: '#e11d48' };
     }
 
     function renderAdvisorGroups(list) {
+      const rawList = Array.isArray(list) ? list : (window.advisorCache || advisorCache || []);
+      const qAdv = String(document.getElementById('advisorFilterInput')?.value || '').trim().toUpperCase();
+      const filteredList = qAdv
+        ? rawList.filter(it => {
+            const hay = [it.advisor, it.advisorName, it.partNo, it.partNum, it.partName, it.jc, it.stage].filter(Boolean).join(' ').toUpperCase();
+            return hay.includes(qAdv);
+          })
+        : rawList;
+      list = filteredList;
       const box = document.getElementById('advisorResults');
       if (!list || !list.length) {
-        box.innerHTML = '<div class="empty">No advisor orders saved yet.</div>';
+        box.innerHTML = qAdv ? `<div class="empty">No advisor orders matching "${qAdv}".</div>` : '<div class="empty">No advisor orders saved yet.</div>';
         return;
       }
 
@@ -2465,7 +3068,7 @@
           groups[key].phone = String(item.phone).replace(/\D/g, '').slice(-10);
         }
         const stageExpanded = expandOrderStatusName(item.stage || 'PENDING / NOT ORDERED');
-        const isStk = Boolean(item.inStock || stageExpanded.toUpperCase().includes('IN STOCK'));
+        const isStk = Boolean(item.inStock || stageExpanded.toUpperCase().includes('IN STOCK') || stageExpanded.toUpperCase().includes('ROOT STOCK'));
         const theme = _stageRankAndTheme(stageExpanded, isStk);
 
         groups[key].items.push({
@@ -2475,13 +3078,12 @@
           jc: item.jc || '-',
           stage: stageExpanded,
           inStock: isStk,
-          _rank: theme.rank,
           _theme: theme
         });
       });
 
       box.innerHTML = Object.values(groups).map(g => {
-        const orderedItems = [...g.items].sort((a, b) => a._rank - b._rank);
+        const orderedItems = g.items;
         const topTheme = orderedItems[0] ? orderedItems[0]._theme : _stageRankAndTheme('', false);
 
         const rowsHtml = orderedItems.map((p, idx) => {
@@ -2491,14 +3093,13 @@
           const safePartEnc = encodeURIComponent(p.partNo);
           const safeJcEnc = encodeURIComponent(p.jc);
 
-          // 1. Root Stock & Direct Stock section (right under Part No & Description)
           const rootStockLines = (p.rootStockRows || []).map(rs =>
             `<div style="font-size:11.5px;font-weight:800;color:#15803d;background:#dcfce7;border:1px solid #86efac;padding:4px 8px;border-radius:6px;margin-top:4px;">✅ ROOT STOCK: ${rs.partNum} (${rs.stock} NOS · ${rs.bin || 'NOBIN'})</div>`
           ).join('');
 
           const directStockLine = `<div style="font-size:11.5px;font-weight:700;color:${(p.directQty || 0) > 0 ? '#15803d' : '#64748b'};margin-top:4px;">Direct stock: <b>${p.directQty || 0} NOS</b>${p.directBin ? ` · Bin: <b>${p.directBin}</b>` : ''}</div>`;
 
-          // 2. Clean color-coded stage chips in pipeline sequence (Root tag + Stage + Qty)
+          // Render all pipeline stages as full status badges (e.g. [🚚 Dispatch: 1] [📄 Invoice: 1] [⏳ Back order: 1])
           const stageBadgesHtml = (p.stageList && p.stageList.length)
             ? `<div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:6px;">` + p.stageList.map(st => {
                 const stTheme = _stageRankAndTheme(st.stage, false);
@@ -2508,7 +3109,6 @@
               }).join('') + `</div>`
             : `<div style="margin-top:6px;"><span style="display:inline-flex;align-items:center;gap:4px;background:${th.bg};color:${th.color};border:1px solid ${th.border};font-weight:800;font-size:11px;padding:3px 8px;border-radius:6px;">${th.icon} ${p.stage}</span></div>`;
 
-          // 3. Bottom metadata row: From, Courier (clickable tracking), Order No, FIN Number, Date, ETA
           const primaryMeta = (p.stageList && p.stageList[0]) || {};
           const trName = String(primaryMeta.transporter || '').trim();
           const grVal = String(primaryMeta.grNo || primaryMeta.finNo || '').trim();
@@ -2557,6 +3157,7 @@
               </div>
               <div style="display:flex;gap:6px;">
                 <button type="button" class="btn btn-sm btn-outline" style="padding:7px 10px;font-size:12px;border-color:#0d9488;color:#0f766e;" onclick="exportAdvisorPdfReport('${encodeURIComponent(g.name)}')">📄 PDF</button>
+                <button type="button" class="btn btn-sm btn-primary" style="padding:7px 10px;font-size:12px;background:#0d9488;" onclick="shareAdvisorPdf('${encodeURIComponent(g.name)}')">📤 PDF</button>
                 <button class="btn btn-quote" style="padding:7px 14px;font-size:12.5px;flex:0 0 auto;" onclick="sendAdvisorDirectWA('${encodeURIComponent(g.name)}')">📲 Share Status</button>
               </div>
             </div>
@@ -2640,7 +3241,6 @@
       }
     }
 
-
     // Admin-only delete for received / customer-fitted advisor parts
     async function deleteAdvisorPart(encAdv, encPart, encJc) {
       if (!isAdmin) {
@@ -2674,18 +3274,7 @@
     }
 
     // Printable PDF / Pick List for Advisor status (all advisors or single advisor)
-    function exportAdvisorPdfReport(encSingleAdv = '') {
-      const allItems = window.advisorCache || advisorCache || [];
-      const targetAdv = encSingleAdv ? decodeURIComponent(encSingleAdv).toUpperCase() : '';
-      const items = targetAdv
-        ? allItems.filter(x => String(x.advisor || x.advisorName || '').trim().toUpperCase() === targetAdv)
-        : allItems;
-
-      if (!items.length) {
-        showToast('No advisor parts to export PDF!');
-        return;
-      }
-
+    function _buildAdvisorPdfHtml(items, titleLabel) {
       const groups = {};
       items.forEach(item => {
         const adv = String(item.advisor || item.advisorName || 'Advisor').trim();
@@ -2730,16 +3319,10 @@
         `;
       }).join('');
 
-      const win = window.open('', '_blank');
-      if (!win) {
-        alert('Popup blocked! Please allow popups to save/print PDF.');
-        return;
-      }
-      win.document.write(`
-        <!DOCTYPE html>
+      return `<!DOCTYPE html>
         <html>
         <head>
-          <title>DDLB702 Advisor Pick List PDF</title>
+          <title>${titleLabel}</title>
           <style>
             body { font-family: Arial, sans-serif; padding: 16px; color: #0f172a; }
             h2 { margin: 0 0 4px; font-size: 18px; }
@@ -2748,15 +3331,105 @@
           </style>
         </head>
         <body>
-          <div class="no-print" style="margin-bottom:12px;">
+          <div class="no-print" style="margin-bottom:12px;display:flex;gap:8px;">
             <button onclick="window.print()" style="background:#2563eb;color:#fff;border:none;padding:9px 16px;border-radius:8px;font-weight:700;cursor:pointer;">🖨️ Save as PDF / Print</button>
           </div>
-          <h2>DDLB702 Spares — Advisor Status & Pick List</h2>
+          <h2>${titleLabel}</h2>
           <div class="sub">Generated: ${new Date().toLocaleString('en-IN')} · Staff: ${staffName}</div>
           ${sectionsHtml}
         </body>
-        </html>
-      `);
+        </html>`;
+    }
+
+    async function syncPdfShareToSheet(scopeLabel, partCount) {
+      const nowStr = new Date().toLocaleString('en-IN');
+      const noteText = `PDF Shared (${scopeLabel}, ${partCount} parts) by ${staffName} on ${nowStr}`;
+      try {
+        await fetch(API_URL, {
+          method: 'POST',
+          body: JSON.stringify({
+            action: 'log_pdf_share',
+            advisor: scopeLabel,
+            partCount,
+            staff: staffName,
+            note: noteText,
+            timestamp: nowStr
+          })
+        });
+      } catch (e) {}
+      try {
+        const qUrl = `${API_URL}?action=update_advisor_pdf&advisor=${encodeURIComponent(scopeLabel)}&parts=${encodeURIComponent(partCount)}&staff=${encodeURIComponent(staffName)}&note=${encodeURIComponent(noteText)}`;
+        await fetch(qUrl);
+      } catch (e) {}
+    }
+
+    async function shareAdvisorPdf(encSingleAdv = '') {
+      const allItems = window.advisorCache || advisorCache || [];
+      const targetAdv = encSingleAdv ? decodeURIComponent(encSingleAdv).toUpperCase() : '';
+      const items = targetAdv
+        ? allItems.filter(x => String(x.advisor || x.advisorName || '').trim().toUpperCase() === targetAdv)
+        : allItems;
+
+      if (!items.length) {
+        showToast('No advisor parts to share PDF!');
+        return;
+      }
+
+      const scopeLabel = targetAdv || 'ALL ADVISORS';
+      const htmlContent = _buildAdvisorPdfHtml(items, `DDLB702 Advisor Pick List (${scopeLabel})`);
+      const fileName = `DDLB702_Advisor_${scopeLabel.replace(/[^A-Z0-9]+/gi, '_')}.html`;
+      const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+      const file = new File([blob], fileName, { type: 'text/html' });
+
+      const summaryLines = [
+        `*📄 DDLB702 Advisor Pick List PDF (${scopeLabel})*`,
+        `Staff: *${staffName}* · Total Parts: *${items.length}*`,
+        ...items.slice(0, 15).map((p, i) => `${i + 1}. *${p.partNo || p.partNum || '-'}* (${p.jc || '-'}) — *${expandOrderStatusName(p.stage || 'PENDING')}*`),
+        items.length > 15 ? `...and ${items.length - 15} more part(s)` : ''
+      ].filter(Boolean).join('\n');
+
+      await syncPdfShareToSheet(scopeLabel, items.length);
+
+      if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({
+            files: [file],
+            title: `DDLB702 Advisor Report (${scopeLabel})`,
+            text: summaryLines
+          });
+          showToast('PDF report shared & sheet updated ✅');
+          return;
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+        }
+      }
+
+      window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(summaryLines)}`, '_blank');
+      showToast('Shared report & updated sheet ✅');
+    }
+
+    function exportAdvisorPdfReport(encSingleAdv = '') {
+      const allItems = window.advisorCache || advisorCache || [];
+      const targetAdv = encSingleAdv ? decodeURIComponent(encSingleAdv).toUpperCase() : '';
+      const items = targetAdv
+        ? allItems.filter(x => String(x.advisor || x.advisorName || '').trim().toUpperCase() === targetAdv)
+        : allItems;
+
+      if (!items.length) {
+        showToast('No advisor parts to export PDF!');
+        return;
+      }
+
+      const scopeLabel = targetAdv || 'ALL ADVISORS';
+      const htmlContent = _buildAdvisorPdfHtml(items, 'DDLB702 Spares — Advisor Status & Pick List');
+      syncPdfShareToSheet(scopeLabel, items.length);
+
+      const win = window.open('', '_blank');
+      if (!win) {
+        alert('Popup blocked! Please allow popups to save/print PDF.');
+        return;
+      }
+      win.document.write(htmlContent);
       win.document.close();
       setTimeout(() => { try { win.print(); } catch (e) {} }, 350);
     }
@@ -3290,7 +3963,7 @@
         🔋🛞 Battery & Tyre Conversion Report (PDF)
       </div>
       <div style="font-size:11px; color:#475569; margin-bottom:8px;">
-        Upload <b>Advisor-wise PDF</b> & <b>Technician-wise PDF</b> — auto-calculates Unique Jobcards & Conversion %
+        Upload <b>Advisor-wise PDF</b> &amp; <b>Technician-wise PDF</b> — auto-calculates Unique Jobcards &amp; Conversion %
       </div>
       <div style="display:flex; flex-direction:column; gap:6px; margin-bottom:8px;">
         <label style="font-size:11px; font-weight:700; color:#0f766e;">1. Advisor-Wise Consumption PDF:</label>
@@ -3298,9 +3971,14 @@
         <label style="font-size:11px; font-weight:700; color:#0f766e;">2. Technician-Wise Consumption PDF:</label>
         <input type="file" id="btTechPdf" accept="application/pdf" style="font-size:12px; background:#fff; padding:6px; border:1px solid #cbd5e1; border-radius:6px;">
       </div>
-      <button id="btGenBtn" class="btn" style="width:100%; background:#0d9488; color:#fff; font-weight:700; padding:10px; border-radius:8px; border:none; font-size:13px;">
-        📊 Generate Conversion Report
-      </button>
+      <div style="display:flex; gap:8px;">
+        <button id="btGenBtn" class="btn" style="flex:1; background:#0d9488; color:#fff; font-weight:700; padding:10px; border-radius:8px; border:none; font-size:13px;">
+          📊 Generate Conversion Report
+        </button>
+        <button id="btClearBtn" type="button" class="btn" style="background:#e2e8f0; color:#334155; font-weight:700; padding:10px 12px; border-radius:8px; border:none; font-size:12px;">
+          🧹 Clear
+        </button>
+      </div>
       <div id="btActionRow" style="display:none; gap:8px; margin-top:8px;">
         <button id="btCsvBtn" class="btn" style="flex:1; background:#1d4ed8; color:#fff; font-weight:700; padding:8px; border-radius:8px; border:none; font-size:12px;">
           📥 Download CSV
@@ -3313,14 +3991,35 @@
     `;
     advTab.insertBefore(box, advTab.firstChild);
     document.getElementById('btGenBtn').addEventListener('click', buildFullConversionReport);
+    document.getElementById('btClearBtn').addEventListener('click', () => {
+      const aIn = document.getElementById('btAdvPdf');
+      const tIn = document.getElementById('btTechPdf');
+      const outEl = document.getElementById('btReportOut');
+      const actRow = document.getElementById('btActionRow');
+      if (aIn) aIn.value = '';
+      if (tIn) tIn.value = '';
+      if (outEl) outEl.innerHTML = '';
+      if (actRow) actRow.style.display = 'none';
+      if (typeof showToast === 'function') showToast('Battery & Tyre report cleared 🧹');
+    });
+  }
+
+  function _cleanPersonName(rawName) {
+    let n = String(rawName || '').trim().toUpperCase();
+    // Strip leading employee code or dash if accidentally captured
+    n = n.replace(/^(SA\d+|WM\d*|TECH\d+|DNT\d+)\s*[-:]?\s*/i, '');
+    // Remove trailing pure numbers/dates/quantities
+    n = n.replace(/\b\d{1,2}-[A-Z]{3}-\d{2,4}\b/g, '').trim();
+    return n;
   }
 
   async function parseConsumptionPdf(file) {
     const stats = {};
     const details = [];
+    const allJcs = new Set();
     let periodText = '';
     let locationText = '';
-    if (!file) return { stats, details, periodText, locationText };
+    if (!file) return { stats, details, allJcs, periodText, locationText };
 
     const buf = await file.arrayBuffer();
     const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
@@ -3333,20 +4032,21 @@
       content.items.forEach(item => {
         const str = (item.str || '').trim();
         if (!str) return;
-        const y = Math.round(item.transform[5] / 3) * 3;
+        const y = Math.round(item.transform[5] / 4) * 4;
         if (!rowsMap[y]) rowsMap[y] = [];
         rowsMap[y].push({ x: item.transform[4], str });
       });
 
-      Object.keys(rowsMap).sort((a, b) => b - a).forEach(y => {
+      const sortedYs = Object.keys(rowsMap).sort((a, b) => Number(b) - Number(a));
+      sortedYs.forEach(y => {
         const lineItems = rowsMap[y].sort((a, b) => a.x - b.x);
         const lineStr = lineItems.map(i => i.str).join(' ');
         const up = lineStr.toUpperCase();
 
-                if (!periodText && (up.includes('FROM DATE') || up.includes('TO DATE') || /\b(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)-\d{2}\b/.test(up))) {
-          const m = lineStr.match(/From\s*Date\s*:?\s*([0-9A-Z\-]+).*?To\s*Date\s*:?\s*([0-9A-Z\-]+)/i);
+        if (!periodText && (up.includes('FROM DATE') || up.includes('TO DATE') || /(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)[-\s]+(20\d{2}|\d{2})/i.test(up))) {
+          const m = lineStr.match(/From\s*Date\s*:?\s*([0-9A-Z\-\/]+).*?To\s*Date\s*:?\s*([0-9A-Z\-\/]+)/i);
           const monMap = { JAN:'January', FEB:'February', MAR:'March', APR:'April', MAY:'May', JUN:'June', JUL:'July', AUG:'August', SEP:'September', OCT:'October', NOV:'November', DEC:'December' };
-          const monHit = lineStr.match(/\b(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)[-\s]+(\d{2,4})\b/i);
+          const monHit = lineStr.match(/(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)[-\s]+(20\d{2}|\d{2})/i);
           if (m) {
             periodText = `${m[1]} to ${m[2]}` + (monHit ? ` (${monMap[monHit[1].toUpperCase()]} 20${monHit[2].slice(-2)})` : '');
           } else if (monHit) {
@@ -3355,79 +4055,100 @@
         }
 
         if (!locationText && up.includes('LOCATION')) {
-          const m = lineStr.match(/Location\s*:\s*([A-Z0-9\-]+)/i);
+          const m = lineStr.match(/Location\s*[:\-]?\s*([A-Z0-9\-]+)/i);
           if (m) locationText = m[1];
         }
 
-        const partMatch = up.match(/(?:PART\s*NO\s*:?\s*)?\b((?:33610|43110)[0-9A-Z\-]{4,12}|[0-9A-Z]{5}[M\-][0-9A-Z\-]{4,12})\b/);
-        if (partMatch && (up.includes('PART NO') || lineItems[0].x < 120)) {
-          const pCode = partMatch[1];
-          if (!/^JC\d+/.test(pCode) && !/^ISS\d+/.test(pCode) && !/^KA\d+/.test(pCode)) {
+        const compactUp = up.replace(/\s+/g, '');
+        const partMatch = up.match(/(?:PART\s*NO\s*:?\s*)?((?:33610|43110)[0-9A-Z\-\s]{4,14}|[0-9A-Z]{5}[M\-][0-9A-Z\-]{4,12})/);
+        if (partMatch) {
+          const pCode = partMatch[1].replace(/\s+/g, '');
+          if (!/^JC\d+/.test(pCode) && !/^ISS\d+/.test(pCode) && !/^KA\d+/.test(pCode) && pCode.length >= 9) {
             currentPart = pCode;
             currentDesc = lineStr.replace(partMatch[0], '').replace(/Part\s*No\s*:?/i, '').trim();
-            // Classify strictly using the requested part-number prefixes.
             if (currentPart.startsWith('33610')) currentCat = 'BAT';
             else if (currentPart.startsWith('43110')) currentCat = 'TYRE';
             else currentCat = '';
           }
         }
 
-        const jcMatch = up.match(/\b(JC\d{6,})\b/);
+        const jcMatch = up.match(/(JC\d{6,})/);
         if (!jcMatch) return;
         const jcNo = jcMatch[1];
+        allJcs.add(jcNo);
 
-        const codeMatch = up.match(/\b(SA\d+|WM\d*|TECH\d+|DNT\d+|UNDEFINED)\b/);
-        const personCode = codeMatch ? codeMatch[1] : 'UNKNOWN';
+        const codeMatch = up.match(/(SA\d+|WM\d*|TECH\d+|DNT\d+|UNDEFINED)/);
+        const personCode = codeMatch ? codeMatch[1] : 'UNDEFINED';
 
-        let personName = personCode;
-        if (personCode === 'UNDEFINED' || personCode === 'UNKNOWN') {
-          // In the source PDF, the technician-name column is blank for these rows.
-          // The next visible text is the CUSTOMER name, not the technician.
-          personName = 'UNDEFINED';
-        } else {
-          // Technician/Advisor name is its own column (x≈160–295).
-          // Join all words in that column instead of taking only the first word.
+        let personName = 'UNDEFINED';
+        if (personCode !== 'UNDEFINED') {
+          const codeItem = lineItems.find(it => /^(SA\d+|WM\d*|TECH\d+|DNT\d+)$/i.test(it.str.trim()));
+          const codeX = codeItem ? codeItem.x : 120;
           const nameParts = lineItems
-            .filter(it => it.x >= 150 && it.x < 295)
+            .filter(it => it.x > codeX && it.x < codeX + 180 && !/^(JC\d+|ISS\d+|KA\d+|\d{2}-[A-Z]{3}-\d{2,4})$/i.test(it.str.trim()))
             .map(it => it.str.trim())
             .filter(Boolean);
-          if (nameParts.length) personName = nameParts.join(' ').toUpperCase();
+          if (nameParts.length) {
+            personName = _cleanPersonName(nameParts.join(' ')) || personCode;
+          } else {
+            personName = personCode;
+          }
         }
 
-        const statKey = personCode === 'UNDEFINED' || personCode === 'UNKNOWN'
-          ? 'UNDEFINED'
-          : personCode;
+        const statKey = personCode === 'UNDEFINED' ? 'UNDEFINED' : personCode;
         if (!stats[statKey]) {
-          stats[statKey] = { code: personCode === 'UNKNOWN' ? 'UNDEFINED' : personCode,
-            name: 'UNDEFINED', jcs: new Set(), bat: 0, tyre: 0 };
+          stats[statKey] = {
+            code: personCode,
+            name: statKey === 'UNDEFINED' ? 'UNDEFINED' : personName,
+            jcs: new Set(),
+            bat: 0,
+            tyre: 0
+          };
         }
-        if (personCode !== 'UNDEFINED' && personCode !== 'UNKNOWN') {
+        if (statKey !== 'UNDEFINED' && personName && personName !== personCode) {
           stats[statKey].name = personName;
         }
         stats[statKey].jcs.add(jcNo);
 
-        if (currentCat === 'BAT' || currentCat === 'TYRE') {
-          let qty = 1;
-          const rightMost = lineItems[lineItems.length - 1];
-          if (rightMost && /^\d{1,2}(\.0+)?$/.test(rightMost.str.trim())) {
-            const qVal = Math.round(Number(rightMost.str.trim()));
-            if (qVal > 0 && qVal <= 20) qty = qVal;
-          }
-          if (currentCat === 'BAT') stats[statKey].bat += qty;
-          if (currentCat === 'TYRE') stats[statKey].tyre += qty;
+        let rowCat = currentCat;
+        let rowPart = currentPart;
+        const inlinePart = compactUp.match(/((?:33610|43110)[0-9A-Z\-]{4,12})/);
+        if (inlinePart) {
+          rowPart = inlinePart[1];
+          rowCat = rowPart.startsWith('33610') ? 'BAT' : 'TYRE';
+        }
 
-          const regMatch = up.match(/\b([A-Z]{2}\d{2}[A-Z0-9]{1,6})\b/);
-          const dateMatch = up.match(/\b(\d{2}-[A-Z]{3}-\d{2})\b/);
+        if (rowCat === 'BAT' || rowCat === 'TYRE') {
+          let qty = 1;
+          const numericCandidates = lineItems
+            .filter(it => !/^JC\d+/i.test(it.str.trim()) && !/^\d{2}-[A-Z]{3}-\d{2,4}$/i.test(it.str.trim()))
+            .map(it => it.str.trim())
+            .filter(s => /^\d{1,2}(\.0+)?$/.test(s));
+          if (numericCandidates.length > 0) {
+            const lastNum = Math.round(Number(numericCandidates[numericCandidates.length - 1]));
+            if (lastNum > 0 && lastNum <= 20) qty = lastNum;
+          }
+
+          if (rowCat === 'BAT') stats[statKey].bat += qty;
+          if (rowCat === 'TYRE') stats[statKey].tyre += qty;
+
+          const regMatch = up.match(/([A-Z]{2}\d{2}[A-Z0-9]{1,6})/);
+          const dateMatch = up.match(/(\d{2}-[A-Z]{3}-\d{2})/);
           details.push({
-            category: currentCat === 'BAT' ? 'Battery' : 'Tyre',
-            partNo: currentPart, desc: currentDesc, qty: qty,
-            code: personCode, name: stats[statKey].name,
-            jc: jcNo, regNo: regMatch ? regMatch[1] : '-', date: dateMatch ? dateMatch[1] : '-'
+            category: rowCat === 'BAT' ? 'Battery' : 'Tyre',
+            partNo: rowPart,
+            desc: currentDesc,
+            qty,
+            code: personCode,
+            name: stats[statKey].name,
+            jc: jcNo,
+            regNo: regMatch ? regMatch[1] : '-',
+            date: dateMatch ? dateMatch[1] : '-'
           });
         }
       });
     }
-    return { stats, details, periodText, locationText };
+    return { stats, details, allJcs, periodText, locationText };
   }
 
   async function buildFullConversionReport() {
@@ -3437,12 +4158,12 @@
     const actionRow = document.getElementById('btActionRow');
 
     if (!fAdv && !fTech) {
-      out.innerHTML = '<div style="color:#dc2626; font-size:12px; font-weight:600;">Please select Advisor PDF & Technician PDF first!</div>';
+      out.innerHTML = '<div style="color:#dc2626; font-size:12px; font-weight:600;">Please select Advisor PDF &amp; Technician PDF first!</div>';
       return;
     }
 
     actionRow.style.display = 'none';
-    out.innerHTML = '<div style="color:#0f766e; font-size:12px; font-weight:700;">Scanning all Jobcards, Batteries & Tyres... ⏳</div>';
+    out.innerHTML = '<div style="color:#0f766e; font-size:12px; font-weight:700;">Scanning all Jobcards, Batteries &amp; Tyres... ⏳</div>';
 
     try {
       const advData = await parseConsumptionPdf(fAdv);
@@ -3466,13 +4187,19 @@
       const advList = summarize(advData.stats);
       const techList = summarize(techData.stats);
 
-      const calcTotals = (list) => list.reduce((acc, r) => {
-        acc.jc += r.totalJc; acc.bat += r.bat; acc.tyre += r.tyre;
-        return acc;
-      }, { jc: 0, bat: 0, tyre: 0 });
+      const calcTotals = (list, uniqueSet) => {
+        const sum = list.reduce((acc, r) => {
+          acc.bat += r.bat;
+          acc.tyre += r.tyre;
+          acc.rowJcSum += r.totalJc;
+          return acc;
+        }, { jc: 0, bat: 0, tyre: 0, rowJcSum: 0 });
+        sum.jc = (uniqueSet && uniqueSet.size > 0) ? uniqueSet.size : sum.rowJcSum;
+        return sum;
+      };
 
-      const advTot = calcTotals(advList);
-      const techTot = calcTotals(techList);
+      const advTot = calcTotals(advList, advData.allJcs);
+      const techTot = calcTotals(techList, techData.allJcs);
       const mainTot = advList.length ? advTot : techTot;
       const grandBatPct = mainTot.jc > 0 ? ((mainTot.bat / mainTot.jc) * 100).toFixed(2) : '0.00';
       const grandTyrePct = mainTot.jc > 0 ? ((mainTot.tyre / mainTot.jc) * 100).toFixed(2) : '0.00';
@@ -3480,7 +4207,6 @@
 
       const renderSectionTable = (title, list, tot) => {
         if (!list.length) return '';
-        const totConv = tot.jc > 0 ? (((tot.bat + tot.tyre) / tot.jc) * 100).toFixed(1) : '0.0';
         const pctStyle = (v) => {
           const n = Number(v);
           if (n >= 10) return 'color:#047857;background:#dcfce7;';
@@ -3497,6 +4223,9 @@
             <td style="padding:5px 3px; text-align:center; font-weight:800; ${pctStyle(r.tyrePct)}">${r.tyrePct}%</td>
           </tr>
         `).join('');
+
+        const totBatPct = tot.jc > 0 ? (tot.bat / tot.jc * 100).toFixed(1) : '0.0';
+        const totTyrePct = tot.jc > 0 ? (tot.tyre / tot.jc * 100).toFixed(1) : '0.0';
 
         return `
           <div style="font-weight:800; font-size:12px; color:#0f172a; margin:10px 0 4px;">${title}</div>
@@ -3516,10 +4245,10 @@
               <tr style="background:#f1f5f9; font-weight:800; border-top:2px solid #94a3b8;">
                 <td style="padding:6px 4px;">TOTAL</td>
                 <td style="padding:6px 3px; text-align:center;">${tot.jc}</td>
-                <td style="padding:6px 3px; text-align:center; color:#0369a1;">${tot.bat}</td>
-                <td style="padding:6px 3px; text-align:center; color:#b45309;">${tot.tyre}</td>
-                <td style="padding:6px 3px; text-align:center; font-weight:800; ${pctStyle(tot.jc > 0 ? (tot.bat / tot.jc * 100).toFixed(1) : 0)}">${tot.jc > 0 ? (tot.bat / tot.jc * 100).toFixed(1) : '0.0'}%</td>
-                <td style="padding:6px 3px; text-align:center; font-weight:800; ${pctStyle(tot.jc > 0 ? (tot.tyre / tot.jc * 100).toFixed(1) : 0)}">${tot.jc > 0 ? (tot.tyre / tot.jc * 100).toFixed(1) : '0.0'}%</td>
+                <td style="padding:5px 3px; text-align:center; color:#0369a1;">${tot.bat}</td>
+                <td style="padding:5px 3px; text-align:center; color:#b45309;">${tot.tyre}</td>
+                <td style="padding:6px 3px; text-align:center; font-weight:800; ${pctStyle(totBatPct)}">${totBatPct}%</td>
+                <td style="padding:6px 3px; text-align:center; font-weight:800; ${pctStyle(totTyrePct)}">${totTyrePct}%</td>
               </tr>
             </tbody>
           </table>
@@ -3530,7 +4259,7 @@
         <div id="btPrintableCard" style="background:#ffffff; border:2px solid #0d9488; border-radius:10px; padding:12px; box-shadow:0 2px 8px rgba(0,0,0,0.08);">
           <div style="text-align:center; border-bottom:1.5px dashed #cbd5e1; padding-bottom:8px; margin-bottom:8px;">
             <div style="font-weight:900; font-size:15px; color:#0f766e;">SHREE LAKSHMI CARS PVT LTD (${loc})</div>
-            <div style="font-weight:700; font-size:12px; color:#1e293b;">🔋 Battery & 🛞 Tyre Conversion Report</div>
+            <div style="font-weight:700; font-size:12px; color:#1e293b;">🔋 Battery &amp; 🛞 Tyre Conversion Report</div>
             <div style="font-size:10px; color:#64748b;">Period: ${period}</div>
           </div>
           <div style="display:grid; grid-template-columns:repeat(4,1fr); gap:4px; margin-bottom:8px; text-align:center;">
@@ -3949,7 +4678,7 @@
     }
    
 
-  async function syncReorderOnOrd(){
+  async function syncReorderOnOrd(){ return;
     const m = await loadAllPipe();
     document.querySelectorAll('div,span').forEach(lbl=>{
       if((lbl.textContent||'').trim().toUpperCase()!=='ON ORD') return;
@@ -4212,6 +4941,47 @@
     }
   };
 
+  window.applyAuditToStockBin = async function(partNum) {
+    if (typeof isAdmin !== 'undefined' && !isAdmin) {
+      if (typeof showToast === 'function') showToast('Admin mode unlock madi!');
+      return;
+    }
+    const rec = auditMap[partNum];
+    if (!rec) return;
+    const newStock = Number(rec.totalPhyQty || 0);
+    const newBin = String(rec.finalBin || '').trim().toUpperCase();
+    const note = `Audit Sync (${rec.auditType}) ${rec.note || ''}`.trim();
+    if (typeof showToast === 'function') showToast(`Syncing ${partNum} (Qty:${newStock}, Bin:${newBin})... ⏳`);
+    try {
+      const sRows = (typeof window.getStockTabRows === 'function') ? await window.getStockTabRows() : [];
+      const hit = Array.isArray(sRows) ? sRows.find(x => String(x.partNum || '').toUpperCase().replace(/[^A-Z0-9]/g, '') === String(partNum).toUpperCase().replace(/[^A-Z0-9]/g, '')) : null;
+      const rowNum = hit ? hit.row : '';
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        body: JSON.stringify({
+          action: 'update',
+          row: rowNum,
+          partNum,
+          newStock,
+          newBin,
+          staff: (typeof staffName !== 'undefined' ? staffName : 'Praveen'),
+          note
+        })
+      });
+      const r = await res.json().catch(() => ({}));
+      rec.adminStatus = 'APPROVED';
+      rec.note = Array.from(new Set(['Synced to Stock/Bin', rec.note].filter(Boolean))).join(' | ');
+      persistAudit();
+      renderAuditUI();
+      if (typeof showToast === 'function') showToast(r.success !== false ? `Synced ${partNum} to Stock/Bin ✅` : 'Updated locally ✅');
+    } catch (e) {
+      rec.adminStatus = 'APPROVED';
+      persistAudit();
+      renderAuditUI();
+      if (typeof showToast === 'function') showToast('Audit approved locally ✅');
+    }
+  };
+
   window.approveAuditItem = function(partNum) {
     if (typeof isAdmin !== 'undefined' && !isAdmin) {
       if (typeof showToast === 'function') showToast('Admin mode unlock madi!');
@@ -4319,7 +5089,10 @@
         </div>
         <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-top:3px; font-size:10.5px; color:#64748b;">
           <span>${r.adminStatus}${r.note ? ' · ' + r.note : ''}</span>
-          ${canApprove ? `<button type="button" class="btn btn-sm" style="padding:2px 8px; font-size:10.5px; background:#16a34a; color:#fff;" onclick="approveAuditItem('${r.partNum}')">Approve</button>` : ''}
+          <div style="display:flex; gap:4px; align-items:center;">
+            ${((typeof isAdmin !== 'undefined' && isAdmin) && r.auditType !== 'MATCH') ? `<button type="button" class="btn btn-sm" style="padding:2px 8px; font-size:10.5px; background:#2563eb; color:#fff;" onclick="applyAuditToStockBin('${r.partNum}')">💾 Sync Stock/Bin</button>` : ''}
+            ${canApprove ? `<button type="button" class="btn btn-sm" style="padding:2px 8px; font-size:10.5px; background:#16a34a; color:#fff;" onclick="approveAuditItem('${r.partNum}')">Approve</button>` : ''}
+          </div>
         </div>
       </div>`;
     }).join('');
