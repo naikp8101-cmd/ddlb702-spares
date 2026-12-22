@@ -5741,7 +5741,9 @@ let activeDeadReportMode = 'zero'; // 'zero' = 0-Sale Dead Stock, 'excess' = Exc
           ddlbBin: stHit ? (stHit.bin || 'NOBIN') : '-',
           ddlbDesc: stHit ? String(stHit.partName || '').replace(/\s*\[STOCK\]$/i, '') : ''
         };
-      });
+      // Chitradurga tapped Received -> sheet status is RECEIVED: hide it here (row stays in the Google Sheet).
+      // _key above uses the original row index, so picked/approved marks of other rows are not disturbed.
+      }).filter(x => !/^received/i.test(String(x.status || '').trim()));
 
       const pendingCnt = chdRequestsCache.filter(x => !x.picked && String(x.status).toLowerCase() !== 'picked').length;
       if (sumEl) {
@@ -5750,7 +5752,7 @@ let activeDeadReportMode = 'zero'; // 'zero' = 0-Sale Dead Stock, 'excess' = Exc
       }
 
       if (!chdRequestsCache.length) {
-        box.innerHTML = '<div class="empty">No requests found in <b>DDLB702_Requests</b> tab yet.</div>';
+        box.innerHTML = '<div class="empty">No open requests from Chitradurga. (Received ones are hidden here but stay in the <b>DDLB702_Requests</b> tab.)</div>';
         return;
       }
 
