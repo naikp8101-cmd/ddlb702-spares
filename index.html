@@ -6862,13 +6862,35 @@ let activeDeadReportMode = 'zero'; // 'zero' = 0-Sale Dead Stock, 'excess' = Exc
         if (k) stockMap.set(k, r);
       });
 
-      out.innerHTML = leads.map(l => {
+      const esc = x => String(x == null ? '' : x).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+      const build = (ordMap) => leads.map(l => {
         const sHit = stockMap.get(normPartKey(l.partNo));
         const inStk = sHit && Number(sHit.stock) > 0;
         const msg = `Hello *${l.name}*, your requested Maruti Genuine Part *${l.partNo}*${l.vehicle ? ' (' + l.vehicle + ')' : ''} has arrived at *Shree Lakshmi Cars (DDLB702)*! Stock: *${sHit ? sHit.stock : 1} Nos*${sHit ? ' · MRP: ₹' + sHit.mrp : ''}.`;
         const waUrl = l.phone.length === 10
           ? `https://wa.me/91${l.phone}?text=${encodeURIComponent(msg)}`
           : `https://wa.me/?text=${encodeURIComponent(msg)}`;
+
+        // Where is this part in the order pipeline? (Back Order -> Allocation -> Under Picking -> Under Invoice)
+        let ordHtml;
+        const pill = 'display:inline-block;border-radius:999px;padding:2px 9px;font-size:11px;font-weight:800;margin:2px 4px 0 0;';
+        if (ordMap === undefined) {
+          ordHtml = `<span style="${pill}background:#f1f5f9;color:#64748b;">⏳ Checking order status…</span>`;
+        } else if (!ordMap) {
+          ordHtml = `<span style="${pill}background:#f1f5f9;color:#64748b;">Order status unavailable</span>`;
+        } else {
+          const ords = ordMap.get(normPartKey(l.partNo)) || [];
+          if (ords.length) {
+            ordHtml = ords.slice(0, 3).map(o => {
+              const sc = window.ddlbStageStyle(o.stage);
+              return `<span style="${pill}background:${sc.badge};color:${sc.text};border:1px solid ${sc.main};">${sc.icon} ${esc(o.stage)} · ${esc(o.qty)} Nos${o.days > 0 ? ' · ' + esc(o.days) + 'd' : ''} · ${esc(o.orderNo)}</span>`;
+            }).join('');
+          } else if (ordMap._loaded >= 4) {
+            ordHtml = `<span style="${pill}background:#fffbeb;color:#b45309;border:1px solid #f59e0b;">⚠ Not in any order stage yet</span>`;
+          } else {
+            ordHtml = `<span style="${pill}background:#f1f5f9;color:#64748b;">Order status unavailable</span>`;
+          }
+        }
 
         return `
           <div style="padding:8px 9px;border:1px solid ${inStk ? '#86efac' : '#e2e8f0'};background:${inStk ? '#f0fdf4' : '#fff'};border-radius:9px;margin-bottom:6px;font-size:11.5px;">
@@ -6877,6 +6899,7 @@ let activeDeadReportMode = 'zero'; // 'zero' = 0-Sale Dead Stock, 'excess' = Exc
               <span style="font-weight:800;color:${inStk ? '#15803d' : '#d97706'};">${inStk ? `✅ IN STOCK (${sHit.stock} · ${sHit.bin})` : '⏳ Awaiting Stock'}</span>
             </div>
             <div style="color:#334155;margin-top:2px;">👤 ${l.name} ${l.phone ? '(+91 ' + l.phone + ')' : ''} ${l.vehicle ? '· ' + l.vehicle : ''}</div>
+            <div style="margin-top:3px;">${ordHtml}</div>
             <div style="display:flex;gap:6px;margin-top:6px;">
               <a href="${waUrl}" target="_blank" class="btn btn-sm btn-quote" style="flex:1;text-decoration:none;">📲 Send Part Arrived</a>
               <button type="button" class="btn btn-sm btn-outline" style="color:#dc2626;" onclick="removeLostSaleLead('${l.id}')">🗑️</button>
@@ -6884,6 +6907,11 @@ let activeDeadReportMode = 'zero'; // 'zero' = 0-Sale Dead Stock, 'excess' = Exc
           </div>
         `;
       }).join('');
+
+      out.innerHTML = build(undefined);
+      let ordMap = null;
+      try { ordMap = await window.collectOrderStatusByPart(); } catch (e) { ordMap = null; }
+      out.innerHTML = build(ordMap);
     }
 
     // -------------------------------------------------------------------------
@@ -8446,6 +8474,74 @@ let activeDeadReportMode = 'zero'; // 'zero' = 0-Sale Dead Stock, 'excess' = Exc
         }
       }
     }
+
+    // ---- Order pipeline status of a part (any age): used by Lost Sale leads ----
+    const _ORDER_STAGE_RANK = { 'UNDER INVOICE': 4, 'UNDER PICKING': 3, 'ALLOCATION': 2, 'BACK ORDER': 1 };
+    window.ddlbStageStyle = function(stage) {
+      const k = String(stage || '').toUpperCase().trim();
+      const m = {
+        'BACK ORDER':    { main: '#dc2626', badge: '#fee2e2', text: '#b91c1c', icon: '🔴' },
+        'ALLOCATION':    { main: '#2563eb', badge: '#dbeafe', text: '#1d4ed8', icon: '🔵' },
+        'UNDER PICKING': { main: '#ea580c', badge: '#ffedd5', text: '#c2410c', icon: '🟠' },
+        'UNDER INVOICE': { main: '#0d9488', badge: '#ccfbf1', text: '#0f766e', icon: '🟢' }
+      };
+      return m[k] || { main: '#64748b', badge: '#e2e8f0', text: '#475569', icon: '⚪' };
+    };
+
+    // Returns Map(partKey -> [{stage, qty, orderNo, days, date}]) or null if the order sheets could not be read.
+    // map._loaded = how many of the 4 order sheets were read (4 = complete).
+    window.collectOrderStatusByPart = async function(force) {
+      const now = Date.now();
+      const cached = window._ddlbOrderStatusCache;
+      if (!force && cached && now - cached.at < 120000) return cached.map;
+      if (typeof _parseGvizSheetViaFetchOrJsonp !== 'function') return null;
+
+      const stages = [
+        { sheet: 'BACK ORDER', label: 'BACK ORDER', pCol: 4, qCol: 9, ordCol: 3, mOrdCol: 2 },
+        { sheet: 'ALLOCATION', label: 'ALLOCATION', pCol: 5, qCol: 7, ordCol: 3, mOrdCol: 2 },
+        { sheet: 'UNDER PICKING', label: 'UNDER PICKING', pCol: 5, qCol: 7, ordCol: 1, mOrdCol: 0, dateCol: 2 },
+        { sheet: 'UNDER INVOICE', label: 'UNDER INVOICE', pCol: 6, qCol: 8, ordCol: 1, mOrdCol: 0 }
+      ];
+      const cs = (c, i) => (typeof _cellStr === 'function' ? _cellStr(c, i) : '');
+      const map = new Map();
+      let loaded = 0;
+
+      await Promise.all(stages.map(async st => {
+        const rows = await _parseGvizSheetViaFetchOrJsonp(st.sheet).catch(() => []);
+        if (!Array.isArray(rows) || rows.length < 1) return; // unreadable (a readable but empty sheet still has its header row)
+        loaded++;
+        for (let i = 1; i < rows.length; i++) {
+          const c = (rows[i] && rows[i].c) || [];
+          const rawPart = cs(c, st.pCol);
+          const partNo = typeof normalizeCorruptedPartNumber === 'function'
+            ? normalizeCorruptedPartNumber(rawPart)
+            : String(rawPart || '').trim().toUpperCase();
+          if (!partNo || partNo.length < 6 || partNo === 'PART NUMBER') continue;
+          const key = typeof normPartKey === 'function' ? normPartKey(partNo) : partNo;
+          if (!key) continue;
+
+          let explicitDate = st.dateCol !== undefined ? cs(c, st.dateCol) : '';
+          if (!explicitDate) {
+            for (let ci = 0; ci < Math.min(c.length, 13); ci++) {
+              const v = cs(c, ci);
+              if (/^\d{1,2}-[A-Za-z]{3}-20\d{2}$/.test(v) || /^\d{1,2}[\/\-]\d{1,2}[\/\-]20\d{2}/.test(v)) { explicitDate = v; break; }
+            }
+          }
+          const orderNo = cs(c, st.ordCol) || cs(c, st.mOrdCol) || '-';
+          const dateMs = typeof _parseFlexibleDateMs === 'function' ? _parseFlexibleDateMs(explicitDate, orderNo) : 0;
+          const days = typeof _calcPendingDays === 'function' ? _calcPendingDays(dateMs) : 0;
+          const qty = Number(String(cs(c, st.qCol) || '1').replace(/[^0-9.-]/g, '')) || 1;
+          if (!map.has(key)) map.set(key, []);
+          map.get(key).push({ stage: st.label, qty, orderNo, days: Number.isFinite(days) ? days : 0, date: explicitDate });
+        }
+      }));
+
+      if (!loaded) return null; // nothing readable: do not cache, caller shows "unavailable"
+      map.forEach(arr => arr.sort((a, b) => (_ORDER_STAGE_RANK[b.stage] || 0) - (_ORDER_STAGE_RANK[a.stage] || 0)));
+      map._loaded = loaded;
+      window._ddlbOrderStatusCache = { at: now, map };
+      return map;
+    };
 
     window.showPendingOrderReminders = async function() {
       const box = document.getElementById('orderResults');
