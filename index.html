@@ -8513,10 +8513,9 @@ let activeDeadReportMode = 'zero'; // 'zero' = 0-Sale Dead Stock, 'excess' = Exc
           `${i + 1}. *${it.partNo}* (${it.qty} Nos) — *${it.days} Days* [${it.stage}] · Ord: ${it.orderNo}`
         ),
         list.length > 30 ? `...and ${list.length - 30} more part(s)` : '',
-        '
-Please follow up with MSIL / Depot.'
-      ].filter(Boolean).join('
-');
+        '',
+        'Please follow up with MSIL / Depot.'
+      ].filter(Boolean).join('\n');
 
       window.open(`https://wa.me/?text=${encodeURIComponent(lines)}`, '_blank');
     };
