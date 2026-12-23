@@ -8464,20 +8464,37 @@ let activeDeadReportMode = 'zero'; // 'zero' = 0-Sale Dead Stock, 'excess' = Exc
       const crit7 = list.filter(x => x.days >= 7).length;
       const warn3 = list.length - crit7;
 
+      // One colour per stage so they are easy to tell apart at a glance
+      const STAGE_STYLE = {
+        'BACK ORDER':    { main: '#dc2626', soft: '#fef2f2', badge: '#fee2e2', text: '#b91c1c', icon: '🔴' },
+        'ALLOCATION':    { main: '#2563eb', soft: '#eff6ff', badge: '#dbeafe', text: '#1d4ed8', icon: '🔵' },
+        'UNDER PICKING': { main: '#ea580c', soft: '#fff7ed', badge: '#ffedd5', text: '#c2410c', icon: '🟠' },
+        'UNDER INVOICE': { main: '#0d9488', soft: '#f0fdfa', badge: '#ccfbf1', text: '#0f766e', icon: '🟢' },
+        'ADVISOR':       { main: '#7c3aed', soft: '#f5f3ff', badge: '#ede9fe', text: '#6d28d9', icon: '🟣' }
+      };
+      const stageKey = st => { const k = String(st || '').toUpperCase().trim(); return k.indexOf('ADVISOR') === 0 ? 'ADVISOR' : k; };
+      const stageSt = st => STAGE_STYLE[stageKey(st)] || { main: '#64748b', soft: '#f8fafc', badge: '#e2e8f0', text: '#475569', icon: '⚪' };
+      const stageCounts = {};
+      list.forEach(x => { const k = stageKey(x.stage); stageCounts[k] = (stageCounts[k] || 0) + 1; });
+      const stagePills = Object.keys(stageCounts).map(k => {
+        const c = stageSt(k);
+        return `<span style="display:inline-block;background:${c.badge};color:${c.text};border:1px solid ${c.main};border-radius:999px;padding:2px 9px;font-size:11.5px;font-weight:800;margin:2px 4px 0 0;">${c.icon} ${k}: ${stageCounts[k]}</span>`;
+      }).join('');
+
       box.innerHTML = `
         <div class="summary-banner" style="background:#fffbeb;border-color:#f59e0b;color:#78350f;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
-            <div>⏰ <b>Pending Order Reminder (${list.length} Parts):</b> 🔴 7+ Days: <b>${crit7}</b> · 🟡 3–6 Days: <b>${warn3}</b></div>
+            <div>⏰ <b>Pending Order Reminder (${list.length} Parts):</b> 7+ Days: <b>${crit7}</b> · 3–6 Days: <b>${warn3}</b><div style="margin-top:4px;">${stagePills}</div></div>
             <button type="button" class="btn btn-sm btn-quote" style="flex:0 0 auto;padding:5px 10px;" onclick="sharePendingOrderRemindersWA()">📲 Share Reminder</button>
           </div>
         </div>
       ` + list.map((it, idx) => {
-        const isCrit = it.days >= 7;
-        const borderCol = isCrit ? '#dc2626' : '#d97706';
-        const badgeBg = isCrit ? '#fee2e2' : '#fef3c7';
-        const badgeCol = isCrit ? '#b91c1c' : '#b45309';
+        const sc = stageSt(it.stage);
+        const borderCol = sc.main;
+        const badgeBg = sc.badge;
+        const badgeCol = sc.text;
         return `
-          <div class="card" style="border:1.5px solid ${borderCol};background:${isCrit ? '#fef2f255' : '#fffbeb55'};">
+          <div class="card" style="border:1.5px solid ${borderCol};background:${sc.soft};">
             <div class="card-accent" style="background:${borderCol};"></div>
             <div class="card-header">
               <div class="part-num"><span style="color:#64748b;font-size:12px;">#${idx + 1}</span> ${it.partNo}</div>
@@ -8485,7 +8502,7 @@ let activeDeadReportMode = 'zero'; // 'zero' = 0-Sale Dead Stock, 'excess' = Exc
             </div>
             <div class="part-desc">${it.partName || 'Spare Part'}</div>
             <div class="details-grid">
-              <div><span style="color:#64748b;">Stage:</span> <b>${it.stage}</b></div>
+              <div><span style="color:#64748b;">Stage:</span> <b style="background:${sc.badge};color:${sc.text};border-radius:6px;padding:1px 7px;">${sc.icon} ${it.stage}</b></div>
               <div><span style="color:#64748b;">Qty:</span> <b>${it.qty} Nos</b></div>
               <div><span style="color:#64748b;">Order / JC:</span> <b>${it.orderNo}</b></div>
               <div><span style="color:#64748b;">Date / Loc:</span> <b>${it.orderDate} (${it.location})</b></div>
