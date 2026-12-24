@@ -6884,9 +6884,9 @@ let activeDeadReportMode = 'zero'; // 'zero' = 0-Sale Dead Stock, 'excess' = Exc
           if (ords.length) {
             ordHtml = ords.slice(0, 3).map(o => {
               const sc = window.ddlbStageStyle(o.stage);
-              return `<span style="${pill}background:${sc.badge};color:${sc.text};border:1px solid ${sc.main};">${sc.icon} ${esc(o.stage)} · ${esc(o.qty)} Nos${o.days > 0 ? ' · ' + esc(o.days) + 'd' : ''} · ${esc(o.orderNo)}</span>`;
+              return `<span style="${pill}background:${sc.badge};color:${sc.text};border:1px solid ${sc.main};">${sc.icon} ${o.stage === 'INVOICE' ? 'INVOICED' : esc(o.stage)} · ${esc(o.qty)} Nos${o.stage === 'INVOICE' && o.date ? ' · ' + esc(String(o.date).split(' ')[0]) : (o.days > 0 ? ' · ' + esc(o.days) + 'd' : '')} · ${esc(o.orderNo)}</span>`;
             }).join('');
-          } else if (ordMap._loaded >= 4) {
+          } else if (ordMap._loaded >= 5) {
             ordHtml = `<span style="${pill}background:#fffbeb;color:#b45309;border:1px solid #f59e0b;">⚠ Not in any order stage yet</span>`;
           } else {
             ordHtml = `<span style="${pill}background:#f1f5f9;color:#64748b;">Order status unavailable</span>`;
@@ -8477,14 +8477,15 @@ let activeDeadReportMode = 'zero'; // 'zero' = 0-Sale Dead Stock, 'excess' = Exc
     }
 
     // ---- Order pipeline status of a part (any age): used by Lost Sale leads ----
-    const _ORDER_STAGE_RANK = { 'UNDER INVOICE': 4, 'UNDER PICKING': 3, 'ALLOCATION': 2, 'BACK ORDER': 1 };
+    const _ORDER_STAGE_RANK = { 'INVOICE': 5, 'UNDER INVOICE': 4, 'UNDER PICKING': 3, 'ALLOCATION': 2, 'BACK ORDER': 1 };
     window.ddlbStageStyle = function(stage) {
       const k = String(stage || '').toUpperCase().trim();
       const m = {
         'BACK ORDER':    { main: '#dc2626', badge: '#fee2e2', text: '#b91c1c', icon: '🔴' },
         'ALLOCATION':    { main: '#2563eb', badge: '#dbeafe', text: '#1d4ed8', icon: '🔵' },
         'UNDER PICKING': { main: '#ea580c', badge: '#ffedd5', text: '#c2410c', icon: '🟠' },
-        'UNDER INVOICE': { main: '#0d9488', badge: '#ccfbf1', text: '#0f766e', icon: '🟢' }
+        'UNDER INVOICE': { main: '#0d9488', badge: '#ccfbf1', text: '#0f766e', icon: '🟢' },
+        'INVOICE':       { main: '#16a34a', badge: '#dcfce7', text: '#166534', icon: '✅' }
       };
       return m[k] || { main: '#64748b', badge: '#e2e8f0', text: '#475569', icon: '⚪' };
     };
@@ -8501,7 +8502,8 @@ let activeDeadReportMode = 'zero'; // 'zero' = 0-Sale Dead Stock, 'excess' = Exc
         { sheet: 'BACK ORDER', label: 'BACK ORDER', pCol: 4, qCol: 9, ordCol: 3, mOrdCol: 2 },
         { sheet: 'ALLOCATION', label: 'ALLOCATION', pCol: 5, qCol: 7, ordCol: 3, mOrdCol: 2 },
         { sheet: 'UNDER PICKING', label: 'UNDER PICKING', pCol: 5, qCol: 7, ordCol: 1, mOrdCol: 0, dateCol: 2 },
-        { sheet: 'UNDER INVOICE', label: 'UNDER INVOICE', pCol: 6, qCol: 8, ordCol: 1, mOrdCol: 0 }
+        { sheet: 'UNDER INVOICE', label: 'UNDER INVOICE', pCol: 6, qCol: 8, ordCol: 1, mOrdCol: 0 },
+        { sheet: 'INVOICE', label: 'INVOICE', pCol: 4, qCol: 6, ordCol: 3, mOrdCol: 2, dateCol: 11, maxAgeDays: 45 }
       ];
       const cs = (c, i) => (typeof _cellStr === 'function' ? _cellStr(c, i) : '');
       const map = new Map();
@@ -8531,9 +8533,10 @@ let activeDeadReportMode = 'zero'; // 'zero' = 0-Sale Dead Stock, 'excess' = Exc
           const orderNo = cs(c, st.ordCol) || cs(c, st.mOrdCol) || '-';
           const dateMs = typeof _parseFlexibleDateMs === 'function' ? _parseFlexibleDateMs(explicitDate, orderNo) : 0;
           const days = typeof _calcPendingDays === 'function' ? _calcPendingDays(dateMs) : 0;
+          if (st.maxAgeDays && (!dateMs || Number.isNaN(dateMs) || (now - dateMs) / 86400000 > st.maxAgeDays)) continue; // old invoices are not relevant to a lead
           const qty = Number(String(cs(c, st.qCol) || '1').replace(/[^0-9.-]/g, '')) || 1;
           if (!map.has(key)) map.set(key, []);
-          map.get(key).push({ stage: st.label, qty, orderNo, days: Number.isFinite(days) ? days : 0, date: explicitDate });
+          map.get(key).push({ stage: st.label, qty, orderNo, days: st.maxAgeDays ? 0 : (Number.isFinite(days) ? days : 0), date: explicitDate });
         }
       }));
 
