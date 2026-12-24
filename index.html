@@ -6897,7 +6897,35 @@ let activeDeadReportMode = 'zero'; // 'zero' = 0-Sale Dead Stock, 'excess' = Exc
       const build = (ordMap) => leads.map(l => {
         const sHit = stockMap.get(normPartKey(l.partNo));
         const inStk = sHit && Number(sHit.stock) > 0;
-        const msg = `Hello *${l.name}*, your requested Maruti Genuine Part *${l.partNo}*${l.vehicle ? ' (' + l.vehicle + ')' : ''} has arrived at *Shree Lakshmi Cars (DDLB702)*! Stock: *${sHit ? sHit.stock : 1} Nos*${sHit ? ' · MRP: ₹' + sHit.mrp : ''}.`;
+        const ordsForMsg = (ordMap && ordMap.get) ? (ordMap.get(normPartKey(l.partNo)) || []) : [];
+        const stLines = ordsForMsg.slice(0, 4).map(o => {
+          const nm = o.stage === 'INVOICE' ? 'INVOICED' : o.stage;
+          const bits = [nm];
+          if (o.stage !== 'ORDER ERROR' && o.qty) bits.push(o.qty + ' Nos');
+          if (o.date && (o.stage === 'INVOICE' || o.stage === 'DISPATCHED' || o.stage === 'ORDER ERROR')) bits.push(String(o.date).split(' ')[0]);
+          else if (o.days > 0) bits.push(o.days + ' days');
+          if (o.orderNo && o.orderNo !== '-') bits.push('Order ' + o.orderNo);
+          if (o.info) bits.push(o.info);
+          return '• ' + bits.join(' · ');
+        });
+        const pName = sHit && (sHit.partName || sHit.desc) ? (sHit.partName || sHit.desc) : '';
+        const pBin = sHit && (sHit.bin || sHit.locCode) ? (sHit.bin || sHit.locCode) : '';
+        const msg = [
+          `Hello *${l.name}*,`,
+          inStk
+            ? `Your requested Maruti Genuine Part has *arrived* at *Shree Lakshmi Cars (DDLB702)*! ✅`
+            : `Update on your requested Maruti Genuine Part at *Shree Lakshmi Cars (DDLB702)*:`,
+          '',
+          `🔧 Part No: *${l.partNo}*`,
+          pName ? `📝 Description: ${pName}` : '',
+          l.vehicle ? `🚗 Vehicle: ${l.vehicle}` : '',
+          inStk ? `📦 Stock: *${sHit.stock} Nos*${pBin ? ' (Bin ' + pBin + ')' : ''}` : '',
+          sHit && sHit.mrp ? `💰 MRP: ₹${sHit.mrp}` : '',
+          stLines.length ? '' : '',
+          stLines.length ? `📋 Order status:\n${stLines.join('\n')}` : '',
+          '',
+          inStk ? 'Please visit the counter to collect it. Thank you! 🙏' : 'We will inform you as soon as it arrives. Thank you! 🙏'
+        ].filter((ln, i, arr) => ln !== '' || (i > 0 && arr[i - 1] !== '')).join('\n');
         const waUrl = l.phone.length === 10
           ? `https://wa.me/91${l.phone}?text=${encodeURIComponent(msg)}`
           : `https://wa.me/?text=${encodeURIComponent(msg)}`;
