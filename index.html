@@ -1407,8 +1407,9 @@ function shareWhatsAppQuote(partNum, partName, mrp, stock, source, binLoc) {
 
           const rawPartCell = _cellStr(c, cfg.realPartCol);
           const normPart = normalizeCorruptedPartNumber(rawPartCell, queryText);
-          const isValidPart = /^\d{5}[A-Z0-9\-]{4,11}$/i.test(normPart) && /[A-Z]/i.test(normPart);
-          const fallbackOrderId = _cellStr(c, 3) || _cellStr(c, 2) || _cellStr(c, 1) || _cellStr(c, 0) || queryText.toUpperCase();
+          const isValidPart = (/^\d{5}[A-Z0-9\-]{4,11}$/i.test(normPart) && /[A-Z]/i.test(normPart)) || /^[A-Z0-9]{5}M[A-Z0-9]{3,6}(?:-[A-Z0-9]{1,5})?$/i.test(normPart) || /^[0-9A-Z]{3,5}[A-Z][0-9A-Z]{2,6}-[0-9A-Z]{2,5}$/i.test(normPart) && !/^AB\d{3}/i.test(normPart);
+          const _ordCols = Object.keys(cfg.colMap || {}).filter(k => /order\s*no/i.test(cfg.colMap[k])).map(Number);
+          const fallbackOrderId = _ordCols.map(k => _cellStr(c, k)).find(Boolean) || _cellStr(c, 1) || _cellStr(c, 0) || queryText.toUpperCase();
           const finalPartNum = isValidPart ? normPart : fallbackOrderId.toUpperCase();
 
           const details = {};
@@ -1470,7 +1471,7 @@ function shareWhatsAppQuote(partNum, partName, mrp, stock, source, binLoc) {
 
         const isMarutiPartCode = (val) => {
           const s = String(val || '').trim().toUpperCase();
-          return /^\d{5}[A-Z0-9\-]{4,11}$/i.test(s) && /[A-Z]/i.test(s);
+          return (/^\d{5}[A-Z0-9\-]{4,11}$/i.test(s) && /[A-Z]/i.test(s)) || /^[A-Z0-9]{5}M[A-Z0-9]{3,6}(?:-[A-Z0-9]{1,5})?$/i.test(s);
         };
 
         const qKeyNorm = normPartKey(q);
