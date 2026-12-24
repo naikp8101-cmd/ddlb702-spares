@@ -1305,26 +1305,56 @@ function shareWhatsAppQuote(partNum, partName, mrp, stock, source, binLoc) {
       const q = document.getElementById('orderQuery').value.trim();
       if (q) return;
       const box = document.getElementById('orderResults');
-      box.innerHTML = '<div class="empty">Loading latest month order part errors... ⏳</div>';
+      box.innerHTML = '<div class="empty">Loading latest order part errors... ⏳</div>';
+      const DAYS = 30;
       try {
-        const res = await fetch(`${API_URL}?action=order_errors`);
-        const list = await res.json();
-        if (!list || !list.length) {
-          box.innerHTML = '<div class="empty">✅ No order part errors in current month! Enter Part No above to track pipeline.</div>';
+        // Read the "Order Part Error Details" tab directly (rows are grouped by order no, NOT sorted by date)
+        const rows = await _parseGvizSheetViaFetchOrJsonp('Order Part Error Details').catch(() => []);
+        if (!Array.isArray(rows) || rows.length < 2) throw new Error('no rows');
+        const hc = (rows[0] && rows[0].c) || [];
+        const hdr = hc.map((_, k) => _cellStr(hc, k).toUpperCase());
+        const col = (pat, d) => { const k = hdr.findIndex(h => h.includes(pat)); return k >= 0 ? k : d; };
+        const cDlr = col('DEALER ORD', 0), cBatch = col('BATCH', 1), cMsil = col('MSIL ORD', 2);
+        const cDate = col('DATE', 3), cPart = col('PART', 4), cErr = col('ERROR', 5);
+        const mon = s0 => String(s0 || '').replace(/([A-Za-z]{3})[A-Za-z]*/, '$1');
+        const seen = new Set();
+        const items = [];
+        for (let r = 1; r < rows.length; r++) {
+          const c = (rows[r] && rows[r].c) || [];
+          const dlr = _cellStr(c, cDlr).replace(/^.*\]\]>\s*/, '').trim();
+          const partRaw = _cellStr(c, cPart);
+          if (!dlr || !partRaw) continue;
+          const dStr = _cellStr(c, cDate);
+          let ms = _parseFlexibleDateMs(mon(dStr), '');
+          if (!ms) ms = _parseFlexibleDateMs('', dlr);
+          if (!ms) continue;
+          const days = Math.floor((Date.now() - ms) / 86400000);
+          if (days > DAYS || days < -1) continue;
+          const part = normalizeCorruptedPartNumber(partRaw);
+          const key = dlr + '|' + part + '|' + _cellStr(c, cErr);
+          if (seen.has(key)) continue;
+          seen.add(key);
+          items.push({ dlr, part, ms, days, dStr, err: _cellStr(c, cErr) || 'Error', msil: _cellStr(c, cMsil), batch: _cellStr(c, cBatch) });
+        }
+        items.sort((a, b) => b.ms - a.ms);
+        if (!items.length) {
+          box.innerHTML = `<div class="empty">✅ No order part errors in the last ${DAYS} days! Enter Part No above to track pipeline.</div>`;
           return;
         }
-        box.innerHTML = `<div class="summary-banner" style="background:#fef2f2;border-color:#fecaca;color:#991b1b;">⚠️ <b>Latest Month Order Part Errors (${list.length}):</b></div>` + list.map(err => {
-          const cleanErrPart = normalizeCorruptedPartNumber(err.partNum);
-          const det = Object.entries(err.details || {}).map(([k, v]) => {
-            const dv = /part[_\s]*(no|number)/i.test(k) ? normalizeCorruptedPartNumber(v, cleanErrPart) : v;
-            return `<div><span style="color:#64748b">${k}:</span> <b>${dv}</b></div>`;
-          }).join('');
+        const esc2 = v => String(v == null ? '' : v).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+        box.innerHTML = `<div class="summary-banner" style="background:#fef2f2;border-color:#fecaca;color:#991b1b;">⚠️ <b>Order Part Errors – last ${DAYS} days (${items.length}):</b> newest first</div>` + items.map(e => {
+          const cancelled = /cancel/i.test(e.err);
+          const colr = cancelled ? '#dc2626' : '#d97706';
           return `
             <div class="card">
-              <div class="card-accent" style="background:#dc2626;"></div>
-              <div class="card-header"><div class="part-num">${cleanErrPart}</div><span class="stage-badge stage-bo">⚠️ ORDER ERROR</span></div>
-              <div class="part-desc">${err.partName || ''}</div>
-              <div class="details-grid">${det}</div>
+              <div class="card-accent" style="background:${colr};"></div>
+              <div class="card-header"><div class="part-num">${esc2(e.part)}</div><span class="stage-badge stage-bo" style="background:${cancelled ? '#fee2e2' : '#ffedd5'};color:${cancelled ? '#b91c1c' : '#c2410c'};">⚠️ ${esc2(e.err)}</span></div>
+              <div class="details-grid">
+                <div><span style="color:#64748b">Dealer Ord No:</span> <b>${esc2(e.dlr)}</b></div>
+                <div><span style="color:#64748b">Ord Date:</span> <b>${esc2(e.dStr)}${e.days > 0 ? ' · ' + e.days + 'd ago' : ' · today'}</b></div>
+                ${e.msil ? `<div><span style="color:#64748b">MSIL Ord No:</span> <b>${esc2(e.msil)}</b></div>` : ''}
+                ${e.batch ? `<div><span style="color:#64748b">MSIL Batch No:</span> <b>${esc2(e.batch)}</b></div>` : ''}
+              </div>
             </div>`;
         }).join('');
       } catch (e) { box.innerHTML = '<div class="empty">📦 Enter Part Number to track live order pipeline</div>'; }
