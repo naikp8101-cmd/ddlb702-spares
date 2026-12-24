@@ -6884,7 +6884,7 @@ let activeDeadReportMode = 'zero'; // 'zero' = 0-Sale Dead Stock, 'excess' = Exc
           if (ords.length) {
             ordHtml = ords.slice(0, 3).map(o => {
               const sc = window.ddlbStageStyle(o.stage);
-              return `<span style="${pill}background:${sc.badge};color:${sc.text};border:1px solid ${sc.main};">${sc.icon} ${o.stage === 'INVOICE' ? 'INVOICED' : esc(o.stage)} · ${esc(o.qty)} Nos${o.stage === 'INVOICE' && o.date ? ' · ' + esc(String(o.date).split(' ')[0]) : (o.days > 0 ? ' · ' + esc(o.days) + 'd' : '')} · ${esc(o.orderNo)}</span>`;
+              return `<span style="${pill}background:${sc.badge};color:${sc.text};border:1px solid ${sc.main};">${sc.icon} ${o.stage === 'INVOICE' ? 'INVOICED' : esc(o.stage)} · ${esc(o.qty)} Nos${(o.stage === 'INVOICE' || o.stage === 'DISPATCHED') && o.date ? ' · ' + esc(String(o.date).split(' ')[0]) : (o.days > 0 ? ' · ' + esc(o.days) + 'd' : '')} · ${esc(o.orderNo)}${o.info ? ' · ' + esc(o.info) : ''}</span>`;
             }).join('');
           } else if (ordMap._loaded >= 5) {
             ordHtml = `<span style="${pill}background:#fffbeb;color:#b45309;border:1px solid #f59e0b;">⚠ Not in any order stage yet</span>`;
@@ -8477,7 +8477,7 @@ let activeDeadReportMode = 'zero'; // 'zero' = 0-Sale Dead Stock, 'excess' = Exc
     }
 
     // ---- Order pipeline status of a part (any age): used by Lost Sale leads ----
-    const _ORDER_STAGE_RANK = { 'INVOICE': 5, 'UNDER INVOICE': 4, 'UNDER PICKING': 3, 'ALLOCATION': 2, 'BACK ORDER': 1 };
+    const _ORDER_STAGE_RANK = { 'DISPATCHED': 6, 'INVOICE': 5, 'UNDER INVOICE': 4, 'UNDER PICKING': 3, 'ALLOCATION': 2, 'BACK ORDER': 1 };
     window.ddlbStageStyle = function(stage) {
       const k = String(stage || '').toUpperCase().trim();
       const m = {
@@ -8485,7 +8485,8 @@ let activeDeadReportMode = 'zero'; // 'zero' = 0-Sale Dead Stock, 'excess' = Exc
         'ALLOCATION':    { main: '#2563eb', badge: '#dbeafe', text: '#1d4ed8', icon: '🔵' },
         'UNDER PICKING': { main: '#ea580c', badge: '#ffedd5', text: '#c2410c', icon: '🟠' },
         'UNDER INVOICE': { main: '#0d9488', badge: '#ccfbf1', text: '#0f766e', icon: '🟢' },
-        'INVOICE':       { main: '#16a34a', badge: '#dcfce7', text: '#166534', icon: '✅' }
+        'INVOICE':       { main: '#16a34a', badge: '#dcfce7', text: '#166534', icon: '✅' },
+        'DISPATCHED':    { main: '#7c3aed', badge: '#ede9fe', text: '#5b21b6', icon: '🚚' }
       };
       return m[k] || { main: '#64748b', badge: '#e2e8f0', text: '#475569', icon: '⚪' };
     };
@@ -8503,7 +8504,7 @@ let activeDeadReportMode = 'zero'; // 'zero' = 0-Sale Dead Stock, 'excess' = Exc
         { sheet: 'ALLOCATION', label: 'ALLOCATION', pCol: 5, qCol: 7, ordCol: 3, mOrdCol: 2 },
         { sheet: 'UNDER PICKING', label: 'UNDER PICKING', pCol: 5, qCol: 7, ordCol: 1, mOrdCol: 0, dateCol: 2 },
         { sheet: 'UNDER INVOICE', label: 'UNDER INVOICE', pCol: 6, qCol: 8, ordCol: 1, mOrdCol: 0 },
-        { sheet: 'INVOICE', label: 'INVOICE', pCol: 4, qCol: 6, ordCol: 3, mOrdCol: 2, dateCol: 11, maxAgeDays: 45 }
+        { sheet: 'INVOICE', label: 'INVOICE', pCol: 4, qCol: 6, ordCol: 3, mOrdCol: 2, dateCol: 11, maxAgeDays: 45, finCol: 9 }
       ];
       const cs = (c, i) => (typeof _cellStr === 'function' ? _cellStr(c, i) : '');
       const map = new Map();
@@ -8536,9 +8537,30 @@ let activeDeadReportMode = 'zero'; // 'zero' = 0-Sale Dead Stock, 'excess' = Exc
           if (st.maxAgeDays && (!dateMs || Number.isNaN(dateMs) || (now - dateMs) / 86400000 > st.maxAgeDays)) continue; // old invoices are not relevant to a lead
           const qty = Number(String(cs(c, st.qCol) || '1').replace(/[^0-9.-]/g, '')) || 1;
           if (!map.has(key)) map.set(key, []);
-          map.get(key).push({ stage: st.label, qty, orderNo, days: st.maxAgeDays ? 0 : (Number.isFinite(days) ? days : 0), date: explicitDate });
+          map.get(key).push({ stage: st.label, qty, orderNo, days: st.maxAgeDays ? 0 : (Number.isFinite(days) ? days : 0), date: explicitDate, fin: st.finCol !== undefined ? String(cs(c, st.finCol) || '').trim().toUpperCase() : '' });
         }
       }));
+
+      // Invoiced parts that already left on a truck/courier -> DISPATCHED (matched by FIN Ctrl No)
+      try {
+        let dl = Array.isArray(window.dispatchCache) && window.dispatchCache.length ? window.dispatchCache : (typeof dispatchCache !== 'undefined' && Array.isArray(dispatchCache) ? dispatchCache : []);
+        if (!dl.length && typeof _fetchJsonFast === 'function' && typeof API_URL !== 'undefined') {
+          const d = await _fetchJsonFast(`${API_URL}?action=dispatch`, 6000).catch(() => []);
+          if (Array.isArray(d)) dl = d;
+        }
+        if (dl.length) {
+          const byFin = new Map();
+          dl.forEach(d => { const k = String(d.finNo || '').trim().toUpperCase(); if (k) byFin.set(k, d); });
+          map.forEach(arr => arr.forEach(o => {
+            if (o.stage !== 'INVOICE' || !o.fin) return;
+            const d = byFin.get(o.fin);
+            if (!d) return;
+            o.stage = 'DISPATCHED';
+            const where = (d.currLoc && d.currLoc !== 'NA') ? d.currLoc : '';
+            o.info = [d.transporter && d.transporter !== '-' ? d.transporter : '', d.grNo && d.grNo !== '-' ? 'GR ' + d.grNo : '', where ? '📍' + where : '', d.eta && String(d.eta).toUpperCase() !== 'NA' ? 'ETA ' + d.eta : ''].filter(Boolean).join(' · ');
+          }));
+        }
+      } catch (e) { /* dispatch info is optional */ }
 
       if (!loaded) return null; // nothing readable: do not cache, caller shows "unavailable"
       map.forEach(arr => arr.sort((a, b) => (_ORDER_STAGE_RANK[b.stage] || 0) - (_ORDER_STAGE_RANK[a.stage] || 0)));
