@@ -6912,9 +6912,9 @@ let activeDeadReportMode = 'zero'; // 'zero' = 0-Sale Dead Stock, 'excess' = Exc
         } else {
           const ords = ordMap.get(normPartKey(l.partNo)) || [];
           if (ords.length) {
-            ordHtml = ords.slice(0, 3).map(o => {
+            ordHtml = ords.slice(0, 4).map(o => {
               const sc = window.ddlbStageStyle(o.stage);
-              return `<span style="${pill}background:${sc.badge};color:${sc.text};border:1px solid ${sc.main};">${sc.icon} ${o.stage === 'INVOICE' ? 'INVOICED' : esc(o.stage)} · ${esc(o.qty)} Nos${(o.stage === 'INVOICE' || o.stage === 'DISPATCHED') && o.date ? ' · ' + esc(String(o.date).split(' ')[0]) : (o.days > 0 ? ' · ' + esc(o.days) + 'd' : '')} · ${esc(o.orderNo)}${o.info ? ' · ' + esc(o.info) : ''}</span>`;
+              return `<span style="${pill}background:${sc.badge};color:${sc.text};border:1px solid ${sc.main};">${sc.icon} ${o.stage === 'INVOICE' ? 'INVOICED' : esc(o.stage)}${o.stage === 'ORDER ERROR' ? '' : ' · ' + esc(o.qty) + ' Nos'}${(o.stage === 'INVOICE' || o.stage === 'DISPATCHED' || o.stage === 'ORDER ERROR') && o.date ? ' · ' + esc(String(o.date).split(' ')[0]) : (o.days > 0 ? ' · ' + esc(o.days) + 'd' : '')} · ${esc(o.orderNo)}${o.info ? ' · ' + esc(o.info) : ''}</span>`;
             }).join('');
           } else if (ordMap._loaded >= 5) {
             ordHtml = `<span style="${pill}background:#fffbeb;color:#b45309;border:1px solid #f59e0b;">⚠ Not in any order stage yet</span>`;
@@ -8507,7 +8507,7 @@ let activeDeadReportMode = 'zero'; // 'zero' = 0-Sale Dead Stock, 'excess' = Exc
     }
 
     // ---- Order pipeline status of a part (any age): used by Lost Sale leads ----
-    const _ORDER_STAGE_RANK = { 'DISPATCHED': 6, 'INVOICE': 5, 'UNDER INVOICE': 4, 'UNDER PICKING': 3, 'ALLOCATION': 2, 'BACK ORDER': 1 };
+    const _ORDER_STAGE_RANK = { 'DISPATCHED': 6, 'INVOICE': 5, 'UNDER INVOICE': 4, 'UNDER PICKING': 3, 'ALLOCATION': 2, 'BACK ORDER': 1, 'ORDER ERROR': 0 };
     window.ddlbStageStyle = function(stage) {
       const k = String(stage || '').toUpperCase().trim();
       const m = {
@@ -8516,7 +8516,8 @@ let activeDeadReportMode = 'zero'; // 'zero' = 0-Sale Dead Stock, 'excess' = Exc
         'UNDER PICKING': { main: '#ea580c', badge: '#ffedd5', text: '#c2410c', icon: '🟠' },
         'UNDER INVOICE': { main: '#0d9488', badge: '#ccfbf1', text: '#0f766e', icon: '🟢' },
         'INVOICE':       { main: '#16a34a', badge: '#dcfce7', text: '#166534', icon: '✅' },
-        'DISPATCHED':    { main: '#7c3aed', badge: '#ede9fe', text: '#5b21b6', icon: '🚚' }
+        'DISPATCHED':    { main: '#7c3aed', badge: '#ede9fe', text: '#5b21b6', icon: '🚚' },
+        'ORDER ERROR':   { main: '#be123c', badge: '#ffe4e6', text: '#9f1239', icon: '❌' }
       };
       return m[k] || { main: '#64748b', badge: '#e2e8f0', text: '#475569', icon: '⚪' };
     };
@@ -8570,6 +8571,35 @@ let activeDeadReportMode = 'zero'; // 'zero' = 0-Sale Dead Stock, 'excess' = Exc
           map.get(key).push({ stage: st.label, qty, orderNo, days: st.maxAgeDays ? 0 : (Number.isFinite(days) ? days : 0), date: explicitDate, fin: st.finCol !== undefined ? String(cs(c, st.finCol) || '').trim().toUpperCase() : '' });
         }
       }));
+
+      // Order errors (Cancelled by MSIL / Part not active) of the last 30 days -> ORDER ERROR
+      try {
+        const eRows = await _parseGvizSheetViaFetchOrJsonp('Order Part Error Details').catch(() => []);
+        if (Array.isArray(eRows) && eRows.length > 1) {
+          const monS = v => String(v || '').replace(/([A-Za-z]{3})[A-Za-z]*/, '$1');
+          const seenE = new Set();
+          for (let r = 1; r < eRows.length; r++) {
+            const c = (eRows[r] && eRows[r].c) || [];
+            const partRaw = cs(c, 4);
+            if (!partRaw) continue;
+            const part = typeof normalizeCorruptedPartNumber === 'function' ? normalizeCorruptedPartNumber(partRaw) : String(partRaw).trim().toUpperCase();
+            const key = typeof normPartKey === 'function' ? normPartKey(part) : part;
+            if (!key) continue;
+            const dStr = cs(c, 3);
+            let ms = _parseFlexibleDateMs(monS(dStr), '');
+            if (!ms) continue;
+            const days = Math.floor((now - ms) / 86400000);
+            if (days > 30 || days < -1) continue;
+            const dlr = String(cs(c, 0) || '').replace(/^.*\]\]>\s*/, '').trim();
+            const errTxt = cs(c, 5) || 'Error';
+            const sk = key + '|' + dlr + '|' + errTxt;
+            if (seenE.has(sk)) continue;
+            seenE.add(sk);
+            if (!map.has(key)) map.set(key, []);
+            map.get(key).push({ stage: 'ORDER ERROR', qty: 0, orderNo: dlr || '-', days: Math.max(days, 0), date: dStr, info: errTxt });
+          }
+        }
+      } catch (e) { /* error list is optional */ }
 
       // Invoiced parts that already left on a truck/courier -> DISPATCHED (matched by FIN Ctrl No)
       try {
