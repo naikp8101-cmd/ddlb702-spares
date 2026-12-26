@@ -5759,12 +5759,16 @@ let activeDeadReportMode = 'zero'; // 'zero' = 0-Sale Dead Stock, 'excess' = Exc
       let approvedMap = {};
       try { pickedMap = JSON.parse(localStorage.getItem('ddlb702_chd_req_picked_v1') || '{}'); } catch (e) {}
       try { approvedMap = JSON.parse(localStorage.getItem('ddlb702_chd_req_approved_v1') || '{}'); } catch (e) {}
+      let qtyMap = {};
+      try { qtyMap = JSON.parse(localStorage.getItem('ddlb702_chd_req_qty_v1') || '{}'); } catch (e) {}
 
       chdRequestsCache = list.map((it, idx) => {
         const key = `${it.part}_${it.date}_${idx}`;
         const stHit = stockLookup.get(normPartKey(it.part)) || null;
         return {
           ...it,
+          origQty: it.qty,
+          qty: (qtyMap[key] !== undefined && Number(qtyMap[key]) > 0) ? Number(qtyMap[key]) : it.qty,
           _key: key,
           picked: Boolean(pickedMap[key]),
           adminApproved: Boolean(approvedMap[key]),
@@ -5796,7 +5800,7 @@ let activeDeadReportMode = 'zero'; // 'zero' = 0-Sale Dead Stock, 'excess' = Exc
         return `
           <div class="card" style="border-left:4px solid ${isDone ? '#16a34a' : (isUrgent ? '#dc2626' : '#2563eb')};background:${isDone ? '#f0fdf4' : '#fff'};">
             <div class="card-header">
-              <div class="part-num">${idx + 1}. ${r.part} × ${r.qty}</div>
+              <div class="part-num">${idx + 1}. ${r.part} × ${r.qty}${Number(r.qty) !== Number(r.origQty) ? ` <span style="font-size:11px;color:#b45309;font-weight:700;">(asked ${r.origQty})</span>` : ''}</div>
               <span class="bin-badge" style="background:${isDone ? '#dcfce7' : (isUrgent ? '#fee2e2' : '#eff6ff')};color:${isDone ? '#15803d' : (isUrgent ? '#b91c1c' : '#1d4ed8')};">
                 ${isDone ? '✅ PICKED' : (isUrgent ? '🚨 URGENT' : r.priority)}
               </span>
@@ -5809,6 +5813,7 @@ let activeDeadReportMode = 'zero'; // 'zero' = 0-Sale Dead Stock, 'excess' = Exc
             </div>
             <div class="card-btn-row">
               <button type="button" class="btn btn-sm btn-primary" onclick="jumpToStockSearch('${r.part}')">🔍 Check Stock</button>
+              <button type="button" class="btn btn-sm btn-outline" onclick="editChdReqQty(${idx})">✏️ Qty</button>
               <button type="button" class="btn btn-sm btn-quote" onclick="toggleChdReqPicked(${idx})">${isDone ? '↩️ Undo Pick' : '✅ Mark Picked'}</button>
               <button type="button" class="btn btn-sm btn-outline admin-only" style="border-color:#0f766e;color:#0f766e;background:#f0fdfa;" onclick="approveChdRequestAdmin(${idx})">${r.adminApproved ? '🔓 Approved' : '🛡️ Approve'}</button>
             </div>
@@ -5822,6 +5827,21 @@ let activeDeadReportMode = 'zero'; // 'zero' = 0-Sale Dead Stock, 'excess' = Exc
       if (inp) inp.value = partNo;
       switchTab('stock', document.getElementById('nav-stock'));
       if (typeof searchStock === 'function') searchStock();
+    }
+
+    function editChdReqQty(idx) {
+      const r = chdRequestsCache[idx];
+      if (!r) return;
+      const ans = prompt(`${r.part}\nChitradurga asked: ${r.origQty}\nEnter quantity to supply:`, r.qty);
+      if (ans === null) return;
+      const n = Number(String(ans).trim());
+      if (!n || n <= 0) { showToast('Enter a valid quantity'); return; }
+      let m = {};
+      try { m = JSON.parse(localStorage.getItem('ddlb702_chd_req_qty_v1') || '{}'); } catch (e) {}
+      if (n === Number(r.origQty)) delete m[r._key]; else m[r._key] = n;
+      try { localStorage.setItem('ddlb702_chd_req_qty_v1', JSON.stringify(m)); } catch (e) {}
+      showToast(`${r.part} qty set to ${n}`);
+      loadChitradurgaRequests(false);
     }
 
     function toggleChdReqPicked(idx) {
