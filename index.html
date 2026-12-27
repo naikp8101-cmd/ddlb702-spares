@@ -5849,6 +5849,12 @@ let activeDeadReportMode = 'zero'; // 'zero' = 0-Sale Dead Stock, 'excess' = Exc
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify({ action: 'approve_request', part: r.part, qty: n, date: r.date, approved: !!r.adminApproved, status: stTxt, approvedBy: (typeof staffName !== 'undefined' ? staffName : 'DDLB702') })
       }).catch(() => {});
+      // also update the Qty column itself (works once 'update_request_qty' is added to the Chitradurga Apps Script; ignored by older script)
+      fetch('https://script.google.com/macros/s/AKfycbxI3KJB4yTPZDuIphPCBoTKAkMl3gIOkWgUJOoiJ-rZ6Ptogo-oSZrG60PA4pfL1IhA/exec', {
+        method: 'POST', mode: 'no-cors',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'update_request_qty', part: r.part, qty: n })
+      }).catch(() => {});
       showToast(`${r.part} qty set to ${n} & sent to sheet`);
       loadChitradurgaRequests(false);
     }
